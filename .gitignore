@@ -34,3 +34,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# quadros crus do buraco negro
+/ferramentas/buraco-negro/obra/

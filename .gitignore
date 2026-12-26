@@ -35,5 +35,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# quadros crus do buraco negro
-/ferramentas/buraco-negro/obra/
+# fotos e desenhos crus das máquinas
+/ferramentas/cena/saida/
+__pycache__/

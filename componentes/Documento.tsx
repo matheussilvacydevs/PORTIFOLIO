@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { LINKS, SITE, type Textos } from '@/conteudo/textos';
 import { fontes } from './fontes';
 
-export const viewport: Viewport = { themeColor: '#06040f', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#0c0722', colorScheme: 'dark' };
 
 export function metadados(t: Textos): Metadata {
   return {
@@ -19,7 +19,7 @@ export function metadados(t: Textos): Metadata {
       title: t.titulo,
       description: t.descricao,
       locale: t.lang === 'en' ? 'en_US' : 'pt_BR',
-      images: [{ url: t.cartao, width: 1200, height: 630, alt: `${t.capa.antes} ${t.capa.cai}` }],
+      images: [{ url: t.cartao, width: 1200, height: 630, alt: t.capa.titulo }],
     },
     twitter: { card: 'summary_large_image' },
   };

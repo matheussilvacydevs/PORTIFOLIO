@@ -2,14 +2,15 @@
 
 O código do meu portfólio: **[portifolio-cdevs.vercel.app](https://portifolio-cdevs.vercel.app)** · [in English](https://portifolio-cdevs.vercel.app/en)
 
-[![Um buraco negro visto de lado e a frase: Meu trabalho é não deixar o sistema cair.](public/cartao-pt.jpg)](https://portifolio-cdevs.vercel.app)
+[![Um fliperama dos anos 90 com o jogo Plantão na tela e a frase: Não deixe o sistema cair.](public/cartao-pt.jpg)](https://portifolio-cdevs.vercel.app)
 
 ## O que tem aqui
 
-- **Em órbita agora.** O navegador de quem visita pede um arquivo a cada sistema meu e mede a resposta. Quanto mais lento, mais perto do buraco negro ele gira. Dá para derrubar um deles, só na simulação, e ver como ele volta.
-- **E se cair?** Cada projeto responde o que acontece quando ele para.
+- **Um fliperama que funciona.** A máquina da capa é uma foto 3D e, no vidro dela, o jogo está rodando. Em Plantão, os bugs chegam à noite e você segura os meus sistemas no ar até as 06:00. Joga com teclado, controle, mouse ou dedo.
+- **No ar agora.** O navegador de quem visita pede um arquivo a cada sistema meu, mede a resposta e monta o placar com os tempos.
+- **Escolha a máquina.** Cada projeto é um gabinete e responde o que acontece quando ele para.
 - **Do commit ao ar.** Trechos dos arquivos que testam, publicam e mantêm meus projetos no ar, com link para o original.
-- **Um buraco negro calculado.** A imagem não veio pronta: um programa em C segue a luz de cada ponto da tela enquanto a gravidade desvia o caminho dela.
+- **39 em 1.** Todos os projetos numa lista, com filtro por ferramenta.
 
 ## Feito com
 
@@ -17,11 +18,12 @@ O código do meu portfólio: **[portifolio-cdevs.vercel.app](https://portifolio-
 |---|---|
 | Páginas | Next.js 16, React 19 e TypeScript. Todas estáticas, em português e inglês |
 | Visual | CSS puro, sem biblioteca de componentes nem de animação |
-| Mapa das órbitas | Canvas 2D |
-| Buraco negro | C para os quadros, Python para as fotos, FFmpeg para o filme (AV1 e H.264) |
+| Jogo | TypeScript e Canvas 2D, sem motor pronto. Um shader em WebGL imita o tubo da TV |
+| Som | Web Audio. Música e efeitos são gerados na hora, sem nenhum arquivo de áudio |
+| Máquinas | Modeladas por código, em Python, no Blender |
 | Publicação | Vercel: cada push na `main` vai para o ar |
 
-O site também funciona sem JavaScript, pelo teclado e com o movimento reduzido.
+A página também funciona sem JavaScript (menos o jogo), pelo teclado e com o movimento reduzido.
 
 ## Rodar no seu computador
 
@@ -39,28 +41,34 @@ Depois abra [http://localhost:3000](http://localhost:3000).
 | Pasta | O que tem |
 |---|---|
 | `app/` | As páginas em cada idioma, a página 404 e o CSS |
-| `componentes/` | As partes da página. A conta das órbitas está em `orbitas.ts` |
+| `componentes/` | As partes da página |
 | `conteudo/` | Os textos, a lista de projetos e os trechos de código |
-| `public/` | Fotos, filme e ícones |
-| `ferramentas/buraco-negro/` | O programa que desenha o buraco negro |
+| `jogo/` | O jogo: regras em `motor.ts`, telas e placar em `maquina.ts`, desenhos em `arte.ts`, tubo em `tubo.ts` e som em `som.ts` |
+| `public/` | Fotos e ícones |
+| `ferramentas/` | Os programas que geram as máquinas, as paisagens, a letra do jogo e o cartão de compartilhamento |
 
-## O buraco negro
+## Como o jogo entra na foto
 
-`ferramentas/buraco-negro/buraco.c` parte da câmera e segue cada raio de luz para trás, com Runge-Kutta de quarta ordem, na métrica de Schwarzschild. Onde o raio atravessa o disco, o gás ganha brilho e cor: o lado que vem na nossa direção fica azul e mais forte, o que se afasta fica rosa e mais fraco. O arco por cima da sombra é a parte de trás do disco, vista por luz que deu a volta no buraco.
+Depois de fotografar a máquina, `ferramentas/cena/foto.py` anota onde os quatro cantos da tela caíram. Com esses pontos, `componentes/encaixe.ts` calcula a perspectiva e deita o jogo em cima do vidro, em qualquer tamanho de tela.
 
-As cores foram escolhidas para o site. O caminho da luz, não.
+A alavanca e os botões também são da foto. Cada posição foi fotografada em separado, e a página troca o pedaço conforme a mão de quem joga.
 
-Para refazer as fotos e o filme (precisa de gcc, FFmpeg e Python com NumPy e Pillow):
+## Refazer as máquinas
+
+Precisa do Playwright e de Python com [bpy](https://pypi.org/project/bpy/), NumPy e Pillow.
 
 ```bash
-./ferramentas/buraco-negro/gera.sh
+ESCALA=15 RUIDO=4 ./ferramentas/cena/gera.sh   # prova rápida, em tamanho pequeno
+./ferramentas/cena/gera.sh                     # tamanho final
 ```
+
+As fotos prontas vão para `public/fliperama/`, no lugar das que estão lá.
 
 ## Créditos
 
-Letras [Hubot Sans e Mona Sans](https://github.com/github/mona-sans), do GitHub (SIL OFL). Logos das ferramentas do [Simple Icons](https://simpleicons.org) (CC0). As fotos do Ônibus Manaus têm mapa dos colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright).
+Letras [Anybody](https://github.com/Etcetera-Type-Co/Anybody) e [Archivo](https://github.com/Omnibus-Type/Archivo). Nos letreiros das máquinas, Black Ops One, Bungee, Dela Gothic One, Kanit, Racing Sans One e Yellowtail, todas do Google Fonts. Logos das ferramentas do [Simple Icons](https://simpleicons.org) (CC0). As fotos do Ônibus Manaus têm mapa dos colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). A personagem Silver Wolf é de Honkai: Star Rail, da HoYoverse.
 
-A versão anterior deste site, de 2024, está na tag [`site-2024`](https://github.com/matheussilvacydevs/PORTIFOLIO/tree/site-2024).
+As versões anteriores deste site estão nas tags [`buraco-negro`](https://github.com/matheussilvacydevs/PORTIFOLIO/tree/buraco-negro) e [`site-2024`](https://github.com/matheussilvacydevs/PORTIFOLIO/tree/site-2024).
 
 ## Autor
 

@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#07060f}</style><canvas id=c width=2048 height=2048></canvas>
+<script>
+let s=19;const R=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};const N=2048,x=c.getContext('2d');
+x.fillStyle='#08061a';x.fillRect(0,0,N,N);
+const CO=['#12e6d2','#ff2e9a','#ffe21f','#ff7a1a','#7a4bff','#35ff6a','#2f8bff'];
+const F={
+ mola(a){x.lineWidth=15;x.beginPath();for(let i=0;i<=60;i++){const t=i/60*3.6*Math.PI;const X=-90+i*3,Y=Math.sin(t)*30;i?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()},
+ raio(){x.lineWidth=15;x.beginPath();x.moveTo(-90,30);x.lineTo(-45,-30);x.lineTo(0,30);x.lineTo(45,-30);x.lineTo(90,30);x.stroke()},
+ tri(){x.lineWidth=14;x.beginPath();x.moveTo(0,-62);x.lineTo(58,42);x.lineTo(-58,42);x.closePath();x.stroke()},
+ cheio(){x.beginPath();x.moveTo(0,-44);x.lineTo(42,32);x.lineTo(-42,32);x.closePath();x.fill()},
+ planeta(b){x.beginPath();x.arc(0,0,44,0,7);x.fill();x.strokeStyle=b;x.lineWidth=13;x.beginPath();x.ellipse(0,0,86,22,-.35,-.35,Math.PI+.35);x.stroke()},
+ aro(){x.lineWidth=14;x.beginPath();x.arc(0,0,38,0,7);x.stroke()},
+ estrela(){x.beginPath();for(let i=0;i<10;i++){const r=i%2?22:54,a=i*Math.PI/5-Math.PI/2;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill()},
+ traco(){x.lineWidth=16;x.beginPath();x.moveTo(-34,0);x.lineTo(34,0);x.stroke()},
+ espiral(){x.lineWidth=12;x.beginPath();for(let i=0;i<=80;i++){const t=i/80*5*Math.PI,r=4+t*3.5;x.lineTo(Math.cos(t)*r,Math.sin(t)*r)}x.stroke()},
+ ponto(){x.beginPath();x.arc(0,0,13,0,7);x.fill()}};
+const P=[];const poe=(nomes,raio,n,esc)=>{for(let k=0,q=0;q<n&&k<9000;k++){const X=R()*N,Y=R()*N;if(P.some(p=>{let dx=Math.abs(p[0]-X),dy=Math.abs(p[1]-Y);dx=Math.min(dx,N-dx);dy=Math.min(dy,N-dy);return dx*dx+dy*dy<(p[2]+raio)**2}))continue;P.push([X,Y,raio]);q++;
+ const f=nomes[R()*nomes.length|0],a=R()*6.28,i=R()*CO.length|0,j=(i+1+(R()*(CO.length-1)|0))%CO.length,e=esc*(.85+R()*.4);for(const ox of [-N,0,N])for(const oy of [-N,0,N]){x.save();x.translate(X+ox,Y+oy);x.rotate(a);x.scale(e,e);x.lineCap=x.lineJoin='round';x.strokeStyle=x.fillStyle=CO[i];F[f](CO[j]);x.restore()}}};
+poe(['planeta','espiral','estrela'],112,16,1.15);poe(['mola','raio','tri'],92,44,1);poe(['cheio','aro','tri','raio'],58,60,.72);poe(['ponto','traco','cheio'],26,170,.62);poe(['ponto'],12,160,.4);
+</script>

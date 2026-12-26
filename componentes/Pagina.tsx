@@ -1,95 +1,15 @@
-import type { CSSProperties } from 'react';
-import { LINKS, type Caso as TCaso, type Foto as TFoto, type Ligacao, type Textos } from '@/conteudo/textos';
-import { BotaoMovimento } from './BotaoMovimento';
+import { PROJETOS } from '@/conteudo/projetos';
+import { LINKS, type Textos } from '@/conteudo/textos';
 import { Catalogo, Icone } from './Catalogo';
 import { Codigo } from './Codigo';
 import { Copiar } from './Copiar';
-import { Filme } from './Filme';
+import { Fliperama } from './Fliperama';
+import { Maquinas } from './Maquinas';
 import { Marca } from './Marca';
-import { Orbita } from './Orbita';
+import { Panfleto } from './Panfleto';
+import { Placar } from './Placar';
 
-/** passo do trilho em que o workflow pode parar */
-const SAIDA = 1;
 const ESTUDANDO = ['Kubernetes', 'Terraform', 'Ansible', 'Prometheus', 'Grafana'];
-
-function Foto({ f, sizes }: { f: TFoto; sizes: string }) {
-  return (
-    <img
-      src={`/fotos/${f.nome}-${f.larguras[f.larguras.length - 1]}.webp`}
-      srcSet={f.larguras.map((l) => `/fotos/${f.nome}-${l}.webp ${l}w`).join(', ')}
-      sizes={sizes}
-      width={f.w}
-      height={f.h}
-      alt={f.alt}
-      loading="lazy"
-      decoding="async"
-      className={f.h > f.w ? 'em-pe' : undefined}
-    />
-  );
-}
-
-function Ligacoes({ itens, nome }: { itens: readonly Ligacao[]; nome: string }) {
-  return itens.map((l) => (
-    <a key={l.url} href={l.url} target="_blank" rel="noopener">
-      {l.texto}
-      <span className="so-leitor">: {nome}</span>
-    </a>
-  ));
-}
-
-function Caso({ c, fechado }: { c: TCaso; fechado: string }) {
-  const forma = c.fotos.length === 1 ? 'uma' : c.fotos.length ? 'duas' : 'trilha';
-  return (
-    <article className="caso" id={c.id} aria-labelledby={`nome-${c.id}`}>
-      <div className="caso-nome">
-        <h3 id={`nome-${c.id}`}>{c.nome}</h3>
-        <p className="resumo">{c.resumo}</p>
-        <p className="ligacoes">
-          <Ligacoes itens={c.ligacoes} nome={c.nome} />
-          {c.fechado && <span>{fechado}</span>}
-        </p>
-      </div>
-      <div className={`caso-corpo ${forma}`}>
-        {c.fotos.length > 0 && (
-          <div className="fotos" style={{ '--colunas': c.fotos.map((f) => `${(f.w / f.h).toFixed(4)}fr`).join(' ') } as CSSProperties}>
-            {c.fotos.map((f) => (
-              <Foto key={f.nome} f={f} sizes={f.h > f.w ? '(max-width: 900px) 60vw, 240px' : f.h === f.w ? '(max-width: 900px) 70vw, 300px' : '(max-width: 900px) 92vw, 620px'} />
-            ))}
-          </div>
-        )}
-        {c.trilho && (
-          <div className="trilho">
-            <ol aria-label={c.trilho.alt}>
-              {c.trilho.passos.map(([nome, ordem], i) => (
-                <li key={nome}>
-                  <b>{nome}</b>
-                  <code translate="no">{ordem}</code>
-                  {i === SAIDA && <span className="saida">{c.trilho?.saida}</span>}
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div className="detalhes">
-          <p>{c.texto}</p>
-          <dl className="ficha">
-            {c.ficha.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="queda">
-          <h4>{c.queda[0]}</h4>
-          <p>{c.queda[1]}</p>
-        </div>
-        {c.credito && <p className="credito">{c.credito}</p>}
-      </div>
-    </article>
-  );
-}
 
 export function Pagina({ t }: { t: Textos }) {
   return (
@@ -118,61 +38,52 @@ export function Pagina({ t }: { t: Textos }) {
       </header>
 
       <main id="conteudo">
-        <section className="capa" id="inicio">
-          <div className="faixa">
-            <Filme />
-            <div className="capa-texto">
-              <h1>
-                {t.capa.antes} <span className="cai">{t.capa.cai}</span>
-              </h1>
-              <p className="abre">{t.capa.texto}</p>
-              <p className="acoes">
-                <a className="botao" href="#projetos">
-                  {t.capa.ver}
-                </a>
-                <a className="botao vazado" href="#contato">
-                  {t.capa.falar}
-                </a>
-              </p>
-              <p className="vaga">{t.capa.vaga}</p>
-            </div>
-            <BotaoMovimento parar={t.capa.parar} seguir={t.capa.seguir} />
-          </div>
-        </section>
+        <Fliperama t={t}>
+          <h1>{t.capa.titulo}</h1>
+          <p className="abre">{t.capa.texto}</p>
+        </Fliperama>
 
-        <section className="secao faixa" id="orbita" aria-labelledby="titulo-orbita">
-          <Orbita t={t.orbita} lang={t.lang} />
-        </section>
-
-        <section className="secao faixa" id="projetos" aria-labelledby="titulo-projetos">
+        <section className="secao faixa" id="no-ar" aria-labelledby="titulo-no-ar">
           <div className="cabeca">
+            <h2 id="titulo-no-ar">{t.placar.titulo}</h2>
+            <p className="guia">{t.placar.texto}</p>
+          </div>
+          <Placar t={t.placar} lang={t.lang} />
+        </section>
+
+        <section className="secao escolha" id="projetos" aria-labelledby="titulo-projetos">
+          <div className="cabeca faixa">
             <h2 id="titulo-projetos">{t.projetos.titulo}</h2>
             <p className="guia">{t.projetos.texto}</p>
           </div>
-          {t.projetos.casos.map((c) => (
-            <Caso key={c.id} c={c} fechado={t.projetos.fechado} />
-          ))}
+          <Maquinas
+            rotulo={t.projetos.titulo}
+            itens={t.projetos.casos.map((c) => ({ id: c.id, nome: c.nome, painel: <Panfleto c={c} fechado={t.projetos.fechado} continua={t.projetos.continua} /> }))}
+          />
         </section>
 
-        <section className="secao faixa" id="codigo" aria-labelledby="titulo-codigo">
+        <section className="secao faixa" id="fases" aria-labelledby="titulo-fases">
           <div className="cabeca">
-            <h2 id="titulo-codigo">{t.codigo.titulo}</h2>
+            <h2 id="titulo-fases">{t.codigo.titulo}</h2>
             <p className="guia">{t.codigo.texto}</p>
           </div>
           <Codigo t={t.codigo} />
         </section>
 
-        <section className="secao faixa" id="ferramentas" aria-labelledby="titulo-ferramentas">
-          <div className="cabeca">
-            <h2 id="titulo-ferramentas">{t.catalogo.titulo}</h2>
-            <p className="guia">{t.catalogo.texto}</p>
+        <section className="cartucho" id="ferramentas" aria-labelledby="titulo-ferramentas">
+          <div className="faixa">
+            <div className="cabeca">
+              <h2 id="titulo-ferramentas">{t.catalogo.titulo.replace('{n}', String(PROJETOS.length))}</h2>
+              <p className="guia">{t.catalogo.texto}</p>
+            </div>
+            <Catalogo t={t.catalogo} ingles={t.lang === 'en'} />
           </div>
-          <Catalogo t={t.catalogo} ingles={t.lang === 'en'} />
         </section>
 
         <section className="secao faixa sobre" id="sobre" aria-labelledby="titulo-sobre">
-          <h2 id="titulo-sobre">{t.sobre.titulo}</h2>
+          <img className="boneco" src="/fliperama/noite.png" width={150} height={122} alt="" loading="lazy" />
           <div className="sobre-texto">
+            <h2 id="titulo-sobre">{t.sobre.titulo}</h2>
             {t.sobre.textos.map((x) => (
               <p key={x}>{x}</p>
             ))}
@@ -189,10 +100,6 @@ export function Pagina({ t }: { t: Textos }) {
         </section>
 
         <section className="contato" id="contato" aria-labelledby="titulo-contato">
-          <picture>
-            <source type="image/avif" srcSet="/filme/horizonte-1200.avif 1200w, /filme/horizonte-2400.avif 2400w" sizes="(max-width: 900px) 190vw, 100vw" />
-            <img src="/filme/horizonte-1200.webp" srcSet="/filme/horizonte-1200.webp 1200w, /filme/horizonte-2400.webp 2400w" sizes="(max-width: 900px) 190vw, 100vw" width={2400} height={900} alt="" loading="lazy" decoding="async" />
-          </picture>
           <div className="faixa">
             <h2 id="titulo-contato">{t.contato.titulo}</h2>
             <p className="guia">{t.contato.texto}</p>
@@ -216,13 +123,13 @@ export function Pagina({ t }: { t: Textos }) {
 
       <footer className="rodape">
         <div className="faixa">
-          <p>
-            <b>Cyber Devs</b>
-            <span>{t.rodape.lugar}</span>
+          <p className="lema">
+            <span>{t.rodape.lema.join(' ')}</span>
+            <b>Cyber Devs, {t.rodape.lugar}</b>
           </p>
           <p>
-            {t.rodape.filme}{' '}
-            <a href={LINKS.buraco} target="_blank" rel="noopener">
+            {t.rodape.cena}{' '}
+            <a href={LINKS.cena} target="_blank" rel="noopener">
               {t.rodape.programa}
             </a>
           </p>

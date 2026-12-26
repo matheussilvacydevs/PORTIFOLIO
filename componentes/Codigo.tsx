@@ -71,6 +71,7 @@ function Arquivo({ x, abrir, nome }: { x: Trecho; abrir: string; nome: string })
 export function Codigo({ t }: { t: Textos['codigo'] }) {
   return (
     <Passos
+      fase={t.fase}
       passos={TRECHOS.map((x) => {
         const [nome, frase] = t.passos[x.id];
         return { id: x.id, nome, frase, corpo: <Arquivo x={x} abrir={t.abrir} nome={nome} /> };

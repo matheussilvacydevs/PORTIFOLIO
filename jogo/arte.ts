@@ -1,0 +1,693 @@
+// Os desenhos do PLANTÃO. Nenhuma imagem pronta: cada boneco é uma grade de letras, e o cenário é pintado ponto a ponto.
+import { ALT, CENTRO, CHAO, LARG, PASSO, VOLTA, raioVazamento, type Chefe, type Inimigo, type Item, type Rack } from './motor.ts';
+import { escreve } from './fonte.ts';
+
+export type Pincel = CanvasRenderingContext2D;
+
+const COR: Record<string, string> = {
+  k: '#0b0630', g: '#3fdc4a', G: '#12864e', l: '#d9ff5c', y: '#ffe84a', o: '#ff9a1f', r: '#e3172f', R: '#8c0a22',
+  w: '#ffffff', c: '#7af0ff', b: '#2f6bff', B: '#16349c', p: '#ff5ac8', P: '#ffd0f0', q: '#b0268e', v: '#7a4bff', V: '#3a1a8c',
+  s: '#f2b48a', S: '#c97f5a', h: '#2a1a2e', n: '#5b6078', N: '#2e3148', m: '#aab2cc', t: '#6b3a1e', d: '#8fe0a0', D: '#e79ad6',
+};
+
+export function folha(w: number, h: number): [HTMLCanvasElement, Pincel] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d') as Pincel;
+  x.imageSmoothingEnabled = false;
+  return [c, x];
+}
+
+type Carimbo = { w: number; h: number; img: HTMLCanvasElement; branco: HTMLCanvasElement };
+
+function carimbo(desenho: string, troca: Record<string, string> = {}): Carimbo {
+  const linhas = desenho.trim().split(/\s+/);
+  const w = linhas[0].length;
+  const h = linhas.length;
+  const [img, a] = folha(w, h);
+  const [branco, b] = folha(w, h);
+  b.fillStyle = '#fff';
+  for (const [y, l] of linhas.entries()) {
+    for (let x = 0; x < w; x++) {
+      if (l[x] === '.') continue;
+      a.fillStyle = COR[troca[l[x]] ?? l[x]];
+      a.fillRect(x, y, 1, 1);
+      b.fillRect(x, y, 1, 1);
+    }
+  }
+  return { w, h, img, branco };
+}
+
+const BICHO_A = `
+.d...........d.
+..d..kkkkk..d..
+...kkllgggkk...
+...kllgkgggk...
+dd.klggkggGk.dd
+..dkgggkggGkd..
+...kgggkgGGk...
+.dddgggkgGGddd.
+d..kGggkGGGk..d
+....kkkkkkk....
+...kGyyGyyGk...
+..d.kGrGrGk.d..
+.d...kkkkk...d.`;
+const BICHO_B = `
+..d.........d..
+...d.kkkkk.d...
+...kkllgggkk...
+...kllgkgggk...
+.ddklggkggGkdd.
+d.dkgggkggGkd.d
+...kgggkgGGk...
+...kgggkgGGk...
+.dddGggkGGGddd.
+d...kkkkkkk...d
+...kGyyGyyGk...
+..d.kGrGrGk.d..
+.d...kkkkk...d.`;
+const ROSA = { g: 'p', G: 'q', l: 'P', d: 'D' };
+
+let moldes: Record<string, Carimbo> | undefined;
+function molde(nome: string) {
+  moldes ??= {
+    bichoA: carimbo(BICHO_A),
+    bichoB: carimbo(BICHO_B),
+    cuspidorA: carimbo(BICHO_A, ROSA),
+    cuspidorB: carimbo(BICHO_B, ROSA),
+    pico: carimbo(`
+....o....
+...oyo...
+...oyo...
+..oyyyo..
+..oywyo..
+.oyywyyo.
+.oywwwyo.
+.oywwwyo.
+..oywyo..
+kkoywyokk
+..koyok..
+...kyk...
+...krk...
+....k....`),
+    cadeira: carimbo(`
+...........w...........
+...........w...........
+..........www..........
+..........www..........
+.........kmwnk.........
+.........kmmnk.........
+.......kkkkkkkkk.......
+......krrrrrrrrrk......
+.....krkhhhhhhhkrk.....
+....krrkhhhhhhhkrrk....
+....kckkhhhhhhhkkck....
+....kckkhhhhhhhkkck....
+......kkhhhhhhhkk......
+.......ksssssssk.......
+.....kkkkkkkkkkkkk.....
+...kccbkvvvvvvvkbcck...
+..kcbbkvpvvvvvvVkbbck..
+..kcbbkvpvvvvvvVkbbck..
+..kskkkvpvvvvvvVkkksk..
+..ksk.kvvvvvvvVVk.ksk..
+...kmmkkkkkkkkkkkmmk...
+......kNNNNNNNNNk......
+..........kmk..........
+.......kkkmmmkkk.......
+.....kkmmmkmkmmmkk.....
+.....kNk..kNk..kNk.....`),
+    cafe: carimbo(`
+...w..w......
+....w..w.....
+...w..w......
+kkkkkkkkkk...
+kwttttttwkkk.
+kwwwwwwwwk.k.
+kwPwwwwwmk.k.
+kwwwwwwwmkkk.
+.kwwwwwmk....
+..kkkkkk.....`),
+    escudo: carimbo(`
+.....k.....
+...kkckk...
+.kkcccbbkk.
+kcwcccbbbbk
+kcwcccbbbbk
+kcccccbbbBk
+kcccccbbbBk
+.kccccbbBk.
+.kccccbbBk.
+..kcccbBk..
+...kccBk...
+....kkk....`),
+    rollback: carimbo(`
+...ooooo...
+..oyyyyyo..
+.oykkkkkyo.
+oykkkkkkkyo
+pvkkkkkkkvp
+pvvkkkkkvvp
+.pvvvvvvvp.
+..ppvvvpp..
+....ppp....`),
+    gosma: carimbo(`
+.p.
+pPp
+pPp
+ppp
+qpq
+.q.`),
+    araraA: carimbo(`
+rr.....rr
+.yr...ry.
+..brrrb..
+...rwr...
+...rrr...
+....r....`),
+    araraB: carimbo(`
+.........
+...rrr...
+.brrwrrb.
+yb.rrr.by
+r...r...r
+....r....`),
+  };
+  return moldes[nome];
+}
+
+function poe(c: Pincel, nome: string, x: number, y: number, branco = false) {
+  const m = molde(nome);
+  c.drawImage(branco ? m.branco : m.img, Math.round(x - m.w / 2), Math.round(y - m.h / 2));
+}
+
+/** Círculo cheio feito de linhas, para não borrar a borda. */
+export function disco(c: Pincel, cx: number, cy: number, r: number, cor: string) {
+  c.fillStyle = cor;
+  cx = Math.round(cx);
+  cy = Math.round(cy);
+  const n = Math.ceil(r);
+  for (let y = -n; y <= n; y++) {
+    const w = Math.floor(Math.sqrt(Math.max(0, r * r - y * y)));
+    if (w > 0 || y === 0) c.fillRect(cx - w, cy + y, 2 * w + 1, 1);
+  }
+}
+
+function linha(c: Pincel, x0: number, y0: number, x1: number, y1: number, cor: string) {
+  c.fillStyle = cor;
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1);
+}
+
+// ---------- cenário: a noite de Manaus vira manhã ----------
+
+export const HORIZONTE = 198;
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+export type Rgb = [number, number, number];
+export const rgb = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const mistura = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+export const css = (c: Rgb) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+
+// Em cada hora, as cores do céu de cima até o horizonte.
+const CEU = [
+  [0, '#070322 #0b0532 #120845 #1b0d57 #281366 #371972 #482079 #5b277c'],
+  [170, '#060426 #0a0738 #120d4c #1c145e #2a1a6c #3b2076 #50267c #682d7e'],
+  [260, '#0a0a3a #131152 #21186c #37207e #532886 #763086 #9d3c7e #c65270'],
+  [320, '#12206a #26308a #453b9a #6d459c #9c5194 #c96480 #ec8268 #ffa95c'],
+  [360, '#2a63c4 #4684d2 #6ea2da #9cb8da #cabfcc #f0bfa6 #ffd083 #ffe887'],
+].map(([m, cs]) => [m, (cs as string).split(' ').map(rgb)] as [number, Rgb[]]);
+
+export function coresDoCeu(min: number): Rgb[] {
+  let i = 0;
+  while (i < CEU.length - 2 && min > CEU[i + 1][0]) i++;
+  const [ma, a] = CEU[i];
+  const [mb, b] = CEU[i + 1];
+  const k = Math.max(0, Math.min(1, (min - ma) / (mb - ma)));
+  return a.map((c, n) => mistura(c, b[n], k));
+}
+
+export const claro = (min: number) => Math.max(0, Math.min(1, (min - 235) / 125));
+const ESTRELAS = Array.from({ length: 52 }, (_, i) => ({ x: (i * 97 + 31) % LARG, y: 18 + ((i * 61) % 128), f: (i * 37) % 100 }));
+
+export function teatro(c: Pincel, x: number, y: number, k: number) {
+  const tom = (a: string, b: string) => css(mistura(rgb(a), rgb(b), k));
+  const R = (cor: string, a: number, b: number, w: number, h: number) => {
+    c.fillStyle = cor;
+    c.fillRect(x + a, y + b, w, h);
+  };
+  const parede = tom('#432468', '#d58ba0');
+  const clara = tom('#6b3f8e', '#ffe0d0');
+  const funda = tom('#2a1550', '#8d5580');
+  const janela = tom('#ffc04a', '#8a6a90');
+  R(funda, -34, -3, 68, 3);
+  R(parede, -31, -17, 62, 14);
+  R(clara, -32, -18, 64, 1);
+  R(parede, -23, -28, 46, 10);
+  R(clara, -24, -29, 48, 1);
+  for (let i = -28; i <= 26; i += 6) R(janela, i, -12, 2, 6);
+  for (let i = -20; i <= 18; i += 6) R(janela, i, -25, 2, 4);
+  for (let i = -31; i <= 29; i += 6) R(clara, i, -17, 1, 14);
+  // frontão
+  for (let i = 0; i < 5; i++) R(clara, -9 + i * 2, -29 - i, 18 - i * 4, 1);
+  R(parede, -13, -34, 26, 5);
+  R(clara, -14, -35, 28, 1);
+  // a cúpula de azulejos
+  for (let i = 0; i < 14; i++) {
+    const w = Math.round(12.4 * Math.sqrt(1 - (i / 14) ** 2));
+    for (let d = -w; d <= w; d++) {
+      const a = (d + i + 60) % 6;
+      const b = (d - i + 60) % 6;
+      c.fillStyle = a === 0 || b === 0 ? tom('#c79a2a', '#ffe06a') : a === 3 && b === 3 ? tom('#3454c8', '#5a84f0') : d < -w * 0.35 ? tom('#2a8a70', '#5cc49a') : tom('#176056', '#3a9c80');
+      c.fillRect(x + d, y - 36 - i, 1, 1);
+    }
+  }
+  R(clara, -2, -53, 5, 3);
+  R(janela, 0, -57, 1, 4);
+}
+
+export function ponte(c: Pincel, k: number) {
+  const tom = (a: string, b: string) => css(mistura(rgb(a), rgb(b), k));
+  const x = 178;
+  const cabo = tom('#4a3694', '#c08aa8');
+  for (let i = 1; i <= 7; i++) {
+    linha(c, x, 142 + i * 3, x - 6 - i * 8, 187, cabo);
+    linha(c, x, 142 + i * 3, x + 6 + i * 8, 187, cabo);
+  }
+  c.fillStyle = tom('#8a72d8', '#ffe6d6');
+  for (let y = 138; y < HORIZONTE; y++) {
+    const d = y < 150 ? 0 : y < 187 ? Math.round((y - 150) * 0.2) : Math.round(7 - (y - 187) * 0.35);
+    c.fillRect(x - d, y, 1, 1);
+    c.fillRect(x + d, y, 1, 1);
+  }
+  c.fillStyle = tom('#3a2880', '#9a6a94');
+  c.fillRect(110, 187, LARG - 110, 3);
+  for (let i = 124; i < LARG; i += 27) c.fillRect(i, 190, 2, 8);
+  c.fillStyle = tom('#ffd98a', '#fff4d0');
+  for (let i = 112; i < LARG; i += 9) c.fillRect(i, 186, 1, 1);
+}
+
+export function cidade(c: Pincel, k: number) {
+  const tom = (a: string, b: string) => css(mistura(rgb(a), rgb(b), k));
+  const longe = tom('#1c0f4c', '#7d5a94');
+  const perto = tom('#0d0730', '#3c2c5e');
+  const luz = tom('#ffc45a', '#6d4f7c');
+  const predios = [[0, 15, 26], [14, 11, 38], [96, 12, 17], [107, 15, 25], [121, 9, 14], [196, 13, 15], [208, 16, 22]];
+  for (const [x, w, h] of predios) {
+    c.fillStyle = longe;
+    c.fillRect(x, HORIZONTE - h, w, h);
+    c.fillStyle = luz;
+    for (let a = x + 2; a < x + w - 2; a += 3) for (let b = HORIZONTE - h + 3; b < HORIZONTE - 5; b += 4) if ((a * 7 + b * 13) % 5 < 2) c.fillRect(a, b, 1, 2);
+  }
+  // a floresta na beira
+  c.fillStyle = perto;
+  for (let x = 0; x < LARG; x++) {
+    const h = 3 + Math.abs(Math.sin(x * 0.33) * 2.4 + Math.sin(x * 0.121 + 2) * 2.2) + ((x * 5) % 3) * 0.5;
+    c.fillRect(x, HORIZONTE - Math.round(h), 1, Math.round(h));
+  }
+}
+
+const [parede, tinta] = typeof document === 'undefined' ? [null, null] : folha(LARG, ALT);
+let pintado = -1;
+
+function pintaFundo(min: number, sol: number) {
+  const c = tinta as Pincel;
+  const ceu = coresDoCeu(Math.min(360, min));
+  const k = claro(min);
+  const img = c.createImageData(LARG, ALT);
+  const d = img.data;
+  const ponto = (x: number, y: number, v: Rgb, m = 1) => {
+    const i = (y * LARG + x) * 4;
+    d[i] = v[0] * m;
+    d[i + 1] = v[1] * m;
+    d[i + 2] = v[2] * m;
+    d[i + 3] = 255;
+  };
+  for (let y = 0; y < ALT; y++) {
+    const agua = y >= HORIZONTE;
+    // o rio espelha o céu, mais escuro e esticado
+    const f = agua ? Math.max(0, 1 - (y - HORIZONTE) / 60) * 7 : (y / HORIZONTE) * 7;
+    const b = Math.min(6, Math.floor(f));
+    for (let x = 0; x < LARG; x++) ponto(x, y, f - b > BAYER[(y & 3) * 4 + (x & 3)] ? ceu[b + 1] : ceu[b], agua ? 0.6 + k * 0.2 : 1);
+  }
+  c.putImageData(img, 0, 0);
+
+  // nuvens finas
+  for (const [x, y, w] of [[-18, 124, 70], [150, 98, 88], [96, 150, 74], [18, 160, 40]]) {
+    for (let i = 0; i < 6; i++) {
+      const m = Math.sin(((i + 0.5) / 6) * Math.PI);
+      const l = Math.round(w * (0.35 + 0.65 * m) * (0.9 + 0.1 * Math.sin(i * 5 + x)));
+      const dx = Math.round((w - l) / 2 + Math.sin(i * 2.7 + y) * 7);
+      for (let a = 0; a < l; a++) {
+        const borda = Math.min(1, Math.min(a, l - a) / 14);
+        if (borda * (0.45 + 0.5 * m) < BAYER[((y + i) & 3) * 4 + ((x + dx + a) & 3)]) continue;
+        c.fillStyle = css(mistura(ceu[Math.min(7, 5 + (i >> 2))], [255, 255, 255], (i < 2 ? 0.16 : 0.05) + k * 0.28));
+        c.fillRect(x + dx + a, y + i, 1, 1);
+      }
+    }
+  }
+
+  // lua descendo, sol subindo
+  if (min < 290) {
+    const y = 44 + min * 0.42;
+    for (const [r, cor] of [[17, ceu[3]], [14, ceu[4]]] as [number, Rgb][]) disco(c, 40, y, r, css(cor));
+    disco(c, 40, y, 11, '#fff3cf');
+    disco(c, 36, y - 3, 2, '#e2d0ac');
+    disco(c, 43, y + 3, 3, '#e8d8b6');
+    disco(c, 44, y - 5, 1, '#e2d0ac');
+  }
+  if (sol > 0) {
+    const y = HORIZONTE + 26 - sol * 64;
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, LARG, HORIZONTE);
+    c.clip();
+    disco(c, 112, y, 34, css(mistura(ceu[6], [255, 240, 190], 0.45)));
+    disco(c, 112, y, 27, '#fff2a8');
+    c.fillStyle = css(ceu[6]);
+    for (let i = 0; i < 6; i++) c.fillRect(82, Math.round(y + 3 + i * 4.2), 60, 1 + (i >> 1));
+    c.restore();
+  }
+
+  cidade(c, k);
+  ponte(c, k);
+  teatro(c, 62, HORIZONTE, k);
+
+  // o que brilha na água
+  const brilho = (x: number, w: number, cor: string, n = 9) => {
+    c.fillStyle = cor;
+    for (let i = 0; i < n; i++) {
+      const a = Math.round(w * (0.4 + 0.6 * Math.abs(Math.sin(i * 2.3 + x))));
+      c.fillRect(Math.round(x - a / 2 + Math.sin(i * 1.7) * 2), HORIZONTE + 3 + i * 3, a, 1);
+    }
+  };
+  for (const x of [22, 62, 114, 178, 212]) brilho(x, 5, css(mistura(rgb('#c98a3a'), ceu[6], k)), 5);
+}
+
+export function fundo(c: Pincel, min: number, t: number, sol = Math.max(0, (min - 338) / 22) * 0.32) {
+  const chave = Math.round(min / 2) * 1000 + Math.round(sol * 100);
+  if (chave !== pintado) {
+    pintado = chave;
+    pintaFundo(min, sol);
+  }
+  c.drawImage(parede as HTMLCanvasElement, 0, 0);
+  // estrelas piscando, até clarear
+  const some = Math.max(0, (min - 215) / 90) * 100;
+  for (const e of ESTRELAS) {
+    if (e.f < some) continue;
+    c.fillStyle = (Math.sin(t * 2 + e.f) > 0.55) ? '#ffffff' : e.f % 3 ? '#8f86d8' : '#c9b8ff';
+    c.fillRect(e.x, e.y, 1, 1);
+  }
+  // a lua (ou o sol) tremendo na água
+  const reflexo = (x: number, w: number, cor: string) => {
+    c.fillStyle = cor;
+    for (let i = 0; i < 17; i++) {
+      const f = Math.abs(Math.sin(i * 1.9 + t * 1.7)) * (1 - i / 26);
+      const l = Math.round(w * (0.25 + 0.75 * f));
+      const dx = Math.round(Math.sin(i * 2.6 + t * 1.1) * (1 + i * 0.32));
+      c.fillRect(Math.round(x - l / 2) + dx, HORIZONTE + 2 + i * 2, l, 1);
+      if (i % 4 === 2) c.fillRect(Math.round(x + l / 2) + dx + 3, HORIZONTE + 2 + i * 2, 3, 1);
+    }
+  };
+  if (min < 290) reflexo(40, 18, `rgba(255,240,205,${0.85 - Math.max(0, min - 200) / 140})`);
+  if (sol > 0) reflexo(112, 56, `rgba(255,240,170,${Math.min(0.9, sol * 1.6)})`);
+  // ondinhas
+  c.fillStyle = min > 300 ? 'rgba(255,255,255,.34)' : 'rgba(190,170,255,.2)';
+  for (let i = 0; i < 16; i++) c.fillRect(((i * 53 + Math.floor(t * (3 + (i % 3)))) % (LARG + 20)) - 14, HORIZONTE + 4 + ((i * 11) % 34), 7 + (i % 4) * 3, 1);
+}
+
+// ---------- os sistemas ----------
+
+const TOPO = CHAO + 2;
+export function racks(c: Pincel, rs: Rack[], siglas: readonly string[], t: number, escudo: number) {
+  c.fillStyle = '#05031a';
+  c.fillRect(0, CHAO, LARG, ALT - CHAO);
+  c.fillStyle = '#6b74b8';
+  c.fillRect(0, CHAO, LARG, 1);
+  c.fillStyle = '#2b2f63';
+  c.fillRect(0, CHAO + 1, LARG, 1);
+  for (const [i, r] of rs.entries()) {
+    const x = i * PASSO + 1;
+    const fora = r.fora > 0;
+    const pisca = r.pisca > 0 && Math.floor(r.pisca * 24) % 2 === 0;
+    c.fillStyle = pisca ? '#ffffff' : fora ? '#171226' : '#2d3470';
+    c.fillRect(x, TOPO, 26, 31);
+    c.fillStyle = fora ? '#241b38' : '#4d59a8';
+    c.fillRect(x, TOPO, 26, 1);
+    c.fillRect(x, TOPO, 1, 31);
+    c.fillStyle = '#0a0b22';
+    c.fillRect(x + 2, TOPO + 2, 22, 27);
+    for (let u = 0; u < 3; u++) {
+      const y = TOPO + 3 + u * 9;
+      const viva = !fora && u >= 3 - r.vida;
+      c.fillStyle = viva ? '#20265a' : '#15121f';
+      c.fillRect(x + 3, y, 20, 7);
+      c.fillStyle = viva ? '#0f1236' : '#0d0a16';
+      for (let g = 0; g < 4; g++) c.fillRect(x + 4 + g * 3, y + 2, 2, 3);
+      if (viva) {
+        const cor = r.vida === 3 ? '#3fdc4a' : r.vida === 2 ? '#ffe84a' : '#ff4a3a';
+        c.fillStyle = (Math.floor(t * 9 + i * 5 + u * 3) % 4 === 0) ? '#0f3a26' : cor;
+        c.fillRect(x + 17, y + 1, 2, 2);
+        c.fillStyle = Math.floor(t * 13 + i * 3 + u * 7) % 3 === 0 ? '#7af0ff' : '#1c4c7a';
+        c.fillRect(x + 20, y + 1, 2, 2);
+        c.fillStyle = cor;
+        c.fillRect(x + 17, y + 5, 5, 1);
+      } else if (!fora) {
+        c.fillStyle = Math.floor(t * 8) % 2 ? '#e3172f' : '#4a0a18';
+        c.fillRect(x + 17, y + 1, 2, 2);
+      }
+    }
+    if (fora) {
+      // reiniciando: a barra enche até ele voltar
+      c.fillStyle = '#e3172f';
+      if (Math.floor(t * 4) % 2) for (let d = 0; d < 9; d++) {
+        c.fillRect(x + 8 + d, TOPO + 7 + d, 2, 1);
+        c.fillRect(x + 16 - d, TOPO + 7 + d, 2, 1);
+      }
+      c.fillStyle = '#3a2f52';
+      c.fillRect(x + 4, TOPO + 22, 18, 4);
+      c.fillStyle = '#ff9a1f';
+      c.fillRect(x + 5, TOPO + 23, Math.round(16 * (1 - r.fora / VOLTA)), 2);
+    }
+    escreve(c, siglas[i] ?? '', x + 2, TOPO + 33, fora ? (Math.floor(t * 4) % 2 ? '#ff4a3a' : '#7a1a2a') : r.vida === 1 ? '#ff9a1f' : '#dfe4ff');
+  }
+  if (escudo > 0 && (escudo > 2 || Math.floor(escudo * 8) % 2)) {
+    for (let x = 0; x < LARG; x++) {
+      const y = CHAO - 4 + Math.round(Math.sin(x * 0.11 + t * 6) * 1.4);
+      c.fillStyle = (x + Math.floor(t * 60)) % 14 < 4 ? '#ffffff' : '#7af0ff';
+      c.fillRect(x, y, 1, 1);
+      c.fillStyle = 'rgba(47,107,255,.55)';
+      c.fillRect(x, y + 1, 1, 2);
+    }
+  }
+}
+
+// ---------- bonecos ----------
+
+export function jogador(c: Pincel, x: number, vx: number, cafe: number, t: number) {
+  const y = CHAO - 12;
+  c.fillStyle = 'rgba(5,3,26,.45)';
+  c.fillRect(Math.round(x) - 9, CHAO - 1, 19, 1);
+  // a cabeça inclina um ponto para o lado em que rola
+  const m = molde('cadeira');
+  const px = Math.round(x - m.w / 2);
+  const inclina = Math.abs(vx) > 60 ? Math.sign(vx) : 0;
+  const topo = CHAO - m.h;
+  c.drawImage(m.img, 0, 0, m.w, 14, px + inclina, topo, m.w, 14);
+  c.drawImage(m.img, 0, 14, m.w, m.h - 14, px, topo + 14, m.w, m.h - 14);
+  if (cafe > 0 && (cafe > 2 || Math.floor(cafe * 8) % 2)) {
+    c.fillStyle = '#ffe84a';
+    for (let i = 0; i < 4; i++) c.fillRect(Math.round(x - 11 + i * 7 + Math.sin(t * 9 + i) * 1.5), y - 4 - ((Math.floor(t * 26) + i * 5) % 14), 1, 3);
+  }
+}
+
+export function tiro(c: Pincel, x: number, y: number) {
+  x = Math.round(x);
+  y = Math.round(y);
+  c.fillStyle = '#ffe84a';
+  c.fillRect(x - 1, y, 3, 6);
+  c.fillStyle = '#ffffff';
+  c.fillRect(x, y - 1, 1, 6);
+  c.fillStyle = '#ff9a1f';
+  c.fillRect(x, y + 6, 1, 2);
+}
+
+export function gosma(c: Pincel, x: number, y: number) {
+  poe(c, 'gosma', x, y);
+}
+
+export function item(c: Pincel, i: Item, t: number) {
+  const y = i.y + Math.sin(t * 5) * 1.5;
+  disco(c, i.x, y, 9, Math.floor(t * 6) % 2 ? 'rgba(255,232,74,.34)' : 'rgba(255,255,255,.22)');
+  poe(c, i.tipo, i.x + (i.tipo === 'cafe' ? 1 : 0), y);
+}
+
+function vazamento(c: Pincel, e: Inimigo, t: number) {
+  const r = raioVazamento(e);
+  const tr = Math.sin(t * 14 + e.fase) * 0.5;
+  disco(c, e.x, e.y, r + 1.4, '#0b0630');
+  disco(c, e.x, e.y, r + 0.3, e.pisca > 0 ? '#ffffff' : '#7a4bff');
+  if (e.pisca > 0) return;
+  disco(c, e.x - 0.6, e.y - 0.8 + tr, r - 1.4, '#2f6bff');
+  disco(c, e.x - r * 0.28, e.y - r * 0.32, Math.max(1, r * 0.34), '#7af0ff');
+  c.fillStyle = '#ffffff';
+  c.fillRect(Math.round(e.x - r * 0.42), Math.round(e.y - r * 0.5), 2, 1);
+  // cara brava
+  c.fillStyle = '#0b0630';
+  const o = Math.max(2, Math.round(r * 0.36));
+  const ex = Math.round(e.x);
+  const ey = Math.round(e.y + r * 0.14);
+  c.fillRect(ex - o - 1, ey, 2, 2);
+  c.fillRect(ex + o - 1, ey, 2, 2);
+  c.fillRect(ex - o - 2, ey - 1, 1, 1);
+  c.fillRect(ex + o + 1, ey - 1, 1, 1);
+  if (r > 7) c.fillRect(ex - 2, ey + 4, 4, 1);
+  // pingos
+  c.fillStyle = '#7a4bff';
+  const g = Math.floor(t * 20 + e.fase * 9) % 12;
+  c.fillRect(ex - Math.round(r * 0.6), Math.round(e.y - r) - g, 1, 2);
+  c.fillRect(ex + Math.round(r * 0.5), Math.round(e.y - r) - ((g + 6) % 12), 1, 2);
+}
+
+export function inimigo(c: Pincel, e: Inimigo, t: number) {
+  if (e.aviso > 0) {
+    // de onde o pico vai cair
+    if (Math.floor(e.aviso * 12) % 2 === 0) {
+      c.fillStyle = 'rgba(255,74,58,.3)';
+      c.fillRect(Math.round(e.x) - 3, 20, 7, CHAO - 20);
+      escreve(c, '!', e.x + 0.5, 20, '#ffe84a', { meio: true, sombra: '#0b0630' });
+    }
+    return;
+  }
+  if (e.tipo === 'vazamento') {
+    vazamento(c, e, t);
+    return;
+  }
+  if (e.tipo === 'pico') {
+    c.fillStyle = 'rgba(255,154,31,.38)';
+    c.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 30, 3, 24);
+    c.fillStyle = 'rgba(255,232,74,.5)';
+    c.fillRect(Math.round(e.x), Math.round(e.y) - 22, 1, 16);
+  }
+  poe(c, e.tipo === 'pico' ? 'pico' : `${e.tipo}${Math.floor(t * 7 + e.fase * 3 + e.x0) % 2 ? 'A' : 'B'}`, e.x, e.y, e.pisca > 0);
+}
+
+/** O deploy de sexta: um contêiner pendurado, de mau humor. */
+export function chefao(c: Pincel, b: Chefe, t: number, nome: string) {
+  const x = Math.round(b.x) - 35;
+  const y = Math.round(b.y) - 17;
+  const brava = b.vida < b.total / 2;
+  const R = (cor: string, a: number, d: number, w: number, h: number) => {
+    c.fillStyle = cor;
+    c.fillRect(x + a, y + d, w, h);
+  };
+  if (!b.morrendo) {
+    linha(c, x + 4, y, x + 35, y - 22, '#aab2cc');
+    linha(c, x + 66, y, x + 35, y - 22, '#aab2cc');
+    linha(c, x + 35, y - 22, x + 35, -2, '#5b6078');
+    R('#ffe84a', 32, -25, 7, 4);
+  }
+  const branco = b.pisca > 0;
+  R('#0b0630', -1, -1, 72, 36);
+  R(branco ? '#ffffff' : brava ? '#c01226' : '#e3172f', 0, 0, 70, 34);
+  if (branco) return;
+  for (let i = 3; i < 68; i += 5) {
+    R(brava ? '#e8303c' : '#ff5648', i, 2, 1, 30);
+    R('#8c0a22', i + 2, 2, 2, 30);
+  }
+  R('#ff8a6a', 0, 0, 70, 1);
+  R('#6a0618', 0, 32, 70, 2);
+  for (const [a, d] of [[0, 0], [66, 0], [0, 30], [66, 30]]) R('#2e3148', a, d, 4, 4);
+  // olhos na fresta
+  R('#0b0630', 12, 5, 46, 11);
+  const olho = brava ? '#ff5a2a' : '#ffe84a';
+  const p = Math.round(Math.sin(t * 2.2) * 2);
+  for (const [a, s] of [[17, 1], [42, -1]]) {
+    R(olho, a, 8, 11, 6);
+    for (let i = 0; i < 6; i++) R('#0b0630', a + (s > 0 ? 10 - i * 2 : i * 2), 8 + ((5 - i) >> 1) - 2, 2, 2);
+    R('#0b0630', a + 4 + p, 10, 3, 3);
+    R('#ffffff', a + 5 + p, 10, 1, 1);
+  }
+  // o nome no estêncil
+  const larg = nome.length * 8 + 5;
+  R('#ffffff', 35 - Math.floor(larg / 2), 18, larg, 11);
+  escreve(c, nome, x + 35.5, y + 20, '#8c0a22', { meio: true });
+  if (brava) {
+    c.fillStyle = '#0b0630';
+    linha(c, x + 6, y + 18, x + 11, y + 26, '#0b0630');
+    linha(c, x + 11, y + 26, x + 8, y + 31, '#0b0630');
+    linha(c, x + 62, y + 3, x + 58, y + 17, '#0b0630');
+    const f = Math.floor(t * 9) % 3;
+    disco(c, x + 9, y - 3 - f * 3, 3 - f * 0.7, 'rgba(80,70,110,.7)');
+    disco(c, x + 60, y - 4 - ((f + 1) % 3) * 3, 3, 'rgba(80,70,110,.7)');
+  }
+}
+
+export function estouro(c: Pincel, x: number, y: number, t: number, r: number) {
+  const k = t / 0.45;
+  if (k < 0.18) {
+    disco(c, x, y, r * 0.7, '#ffffff');
+    return;
+  }
+  if (k < 0.42) {
+    disco(c, x, y, r, '#ff9a1f');
+    disco(c, x, y, r * 0.72, '#ffe84a');
+    disco(c, x, y, r * 0.36, '#ffffff');
+    return;
+  }
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r;
+    const d = r * (0.6 + k * 0.6);
+    disco(c, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.6, r * 0.28 * (1.25 - k)), k < 0.65 ? '#e3172f' : '#4a2a6a');
+  }
+}
+
+/** O rollback: buraco negro com o disco passando na frente e a luz de trás dobrada por cima. */
+export function buraco(c: Pincel, s: number, cx = CENTRO.x, cy = CENTRO.y, grande = 25) {
+  const abre = Math.min(1, s / 0.35) * Math.min(1, Math.max(0, (1.5 - s) / 0.18));
+  const R = grande * (1 - (1 - abre) ** 3);
+  if (R < 1) return;
+  const quente = ['#ffffff', '#ffe84a', '#ff9a1f', '#ff5ac8', '#7a4bff'];
+  const gira = s * 9;
+  // riscos caindo para dentro
+  for (let i = 0; i < 44; i++) {
+    const f = (i * 0.618 + s * (0.9 + (i % 5) * 0.12)) % 1;
+    const d = R * (4.4 - f * 3.2);
+    const a = i * 2.399 + gira * 0.35 + f * 3.2;
+    c.fillStyle = quente[2 + (i % 3)];
+    c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.82), f > 0.6 ? 2 : 1, 1);
+  }
+  const faixa = (frente: boolean) => {
+    const A = R * 2.35;
+    for (let x = -Math.round(A); x <= A; x++) {
+      const m = Math.sqrt(Math.max(0, 1 - (x / A) ** 2));
+      const y = m * R * 0.36;
+      const e = Math.max(1, Math.round(m * R * 0.27));
+      for (let k = 0; k < e; k++) {
+        const q = Math.min(4, Math.floor((k / e) * 2.4 + (Math.abs(x) / A) * 2.6 + ((x * 3 + k * 5 + Math.floor(gira * 6)) % 7 === 0 ? 1 : 0)));
+        c.fillStyle = quente[q];
+        c.fillRect(Math.round(cx + x), Math.round(cy + (frente ? y - k : -y + k)), 1, 1);
+      }
+    }
+  };
+  faixa(false);
+  disco(c, cx, cy, R * 1.36, '#7a4bff');
+  disco(c, cx, cy, R * 1.28, '#ff5ac8');
+  disco(c, cx, cy, R * 1.2, '#ff9a1f');
+  disco(c, cx, cy, R * 1.11, '#ffe84a');
+  disco(c, cx, cy, R, '#02010a');
+  faixa(true);
+}
+
+export function araras(c: Pincel, t: number) {
+  for (const [i, y, v] of [[0, 92, 26], [1, 104, 26], [2, 84, 21]]) {
+    const x = ((t * v + i * 17) % (LARG + 60)) - 24;
+    poe(c, Math.floor(t * 6 + i * 1.7) % 2 ? 'araraA' : 'araraB', x - i * 13, y + Math.sin(t * 2 + i) * 3);
+  }
+}
+
+/** Um bicho andando sozinho: usado na tela de título. */
+export function enfeite(c: Pincel, tipo: 'bicho' | 'cuspidor' | 'pico' | 'cadeira' | 'cafe' | 'escudo' | 'rollback', x: number, y: number, t = 0) {
+  poe(c, tipo === 'bicho' || tipo === 'cuspidor' ? `${tipo}${Math.floor(t * 7 + x * 0.1) % 2 ? 'A' : 'B'}` : tipo, x, y);
+}

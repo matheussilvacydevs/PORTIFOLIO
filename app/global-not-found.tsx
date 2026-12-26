@@ -11,10 +11,7 @@ export default function Perdido() {
     <html lang="pt-BR" className={fontes}>
       <body>
         <main className="perdido">
-          <picture>
-            <source type="image/avif" srcSet="/filme/buraco-1280.avif" />
-            <img src="/filme/buraco-1280.webp" width={1280} height={960} alt="" />
-          </picture>
+          <img src="/fliperama/perdido.png" width={112} height={40} alt="" />
           <h1>{pt.perdido.titulo}</h1>
           <p>{pt.perdido.texto}</p>
           <p className="acoes">

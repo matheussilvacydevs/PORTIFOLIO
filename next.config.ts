@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const dev = process.env.NODE_ENV === 'development';
 
-// As imagens e os pedidos para fora são os do mapa, que mede cada site do navegador de quem visita.
+// As imagens e os pedidos para fora são os do placar, que mede cada site do navegador de quem visita.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
@@ -29,7 +29,7 @@ const config: NextConfig = {
       ],
     },
     {
-      source: '/:pasta(filme|fotos)/:arquivo*',
+      source: '/:pasta(fliperama|fotos)/:arquivo*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
     },
   ],

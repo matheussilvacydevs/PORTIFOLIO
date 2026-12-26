@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FILTROS, PROJETOS } from '@/conteudo/projetos';
 import type { Textos } from '@/conteudo/textos';
 
-const PRIMEIROS = 8;
+const PRIMEIROS = 10;
 const icone = (nome: string) => nome.toLowerCase().replace('.', '').replace(' ', '-');
 
 export function Icone({ nome }: { nome: string }) {
@@ -15,6 +15,7 @@ export function Icone({ nome }: { nome: string }) {
   );
 }
 
+/** O menu do cartucho: todos os jogos numa lista só. */
 export function Catalogo({ t, ingles }: { t: Textos['catalogo']; ingles: boolean }) {
   const [filtro, setFiltro] = useState('');
   const [tudo, setTudo] = useState(false);
@@ -23,7 +24,7 @@ export function Catalogo({ t, ingles }: { t: Textos['catalogo']; ingles: boolean
 
   return (
     <>
-      <div className="ferramentas" role="group" aria-label={t.filtro}>
+      <div className="ferramentas so-js" role="group" aria-label={t.filtro}>
         {FILTROS.map((f) => (
           <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(filtro === f ? '' : f)}>
             <Icone nome={f} />
@@ -42,7 +43,7 @@ export function Catalogo({ t, ingles }: { t: Textos['catalogo']; ingles: boolean
           </button>
         )}
       </p>
-      <ul className="catalogo">
+      <ol className="catalogo">
         {PROJETOS.map((p, i) => {
           const nome = (ingles && p.en_nome) || p.nome;
           const links = [
@@ -52,12 +53,13 @@ export function Catalogo({ t, ingles }: { t: Textos['catalogo']; ingles: boolean
           ].filter((x): x is [string, string] => Boolean(x[1]));
           return (
             <li key={p.nome} hidden={!mostra[i]}>
-              <span className="ano">{p.ano}</span>
+              <span className="numero" aria-hidden="true">
+                {String(i + 1).padStart(2, '0')}
+              </span>
               <h3>{nome}</h3>
-              <div className="detalhe">
-                <p>{ingles ? p.en : p.pt}</p>
-                {p.tec.length > 0 && <p className="tec">{p.tec.join(', ')}</p>}
-              </div>
+              <span className="ano">{p.ano}</span>
+              <p className="detalhe">{ingles ? p.en : p.pt}</p>
+              {p.tec.length > 0 && <p className="tec">{p.tec.join(', ')}</p>}
               <p className="links">
                 {links.map(([rotulo, url]) => (
                   <a key={rotulo} href={url} target="_blank" rel="noopener">
@@ -70,9 +72,9 @@ export function Catalogo({ t, ingles }: { t: Textos['catalogo']; ingles: boolean
             </li>
           );
         })}
-      </ul>
+      </ol>
       {!filtro && !tudo && (
-        <button type="button" className="botao vazado mais" onClick={() => setTudo(true)}>
+        <button type="button" className="botao mais so-js" onClick={() => setTudo(true)}>
           {t.mais.replace('{n}', String(PROJETOS.length))}
         </button>
       )}

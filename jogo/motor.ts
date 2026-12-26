@@ -1,4 +1,6 @@
 // As regras do PLANTÃO. Só contas: nada aqui desenha ou toca som, então dá para testar sem navegador.
+import { CHEFES } from './chefes.ts';
+import { FASES } from './fases.ts';
 
 export const LARG = 224;
 export const ALT = 288;
@@ -7,28 +9,48 @@ export const CHAO = 236;
 export const RACKS = 8;
 export const PASSO = LARG / RACKS;
 export const DT = 1 / 60;
-const HORA = 17; // segundos de jogo por hora de plantão
 export const VOLTA = 22; // segundos para um sistema reiniciar
-/** o quanto a turma de cada hora é mais rápida */
-const RITMO = [1, 1.04, 1.1, 1.16, 1.22, 1.22];
 /** com tantos sistemas fora ao mesmo tempo, o plantão acaba */
 export const LIMITE = 4;
+/** as turmas vêm de 00:00 às 04:00; daí em diante é com o chefe */
+const HORA_DO_CHEFE = 240;
+/** segundos entre o aviso e a queda do raio */
+export const MIRA = 1.2;
 
 export type Entrada = { dir: number; tiro: boolean; rollback: boolean };
-export type Tipo = 'bicho' | 'cuspidor' | 'pico' | 'vazamento';
-export type Inimigo = { tipo: Tipo; x: number; y: number; x0: number; v: number; amp: number; fase: number; t: number; vida: number; aviso: number; cospe: number; pisca: number; giro: number };
-export type Chefe = { x: number; y: number; vx: number; vida: number; total: number; t: number; solta: number; pisca: number; morrendo: number };
-export type Item = { x: number; y: number; tipo: 'cafe' | 'escudo' | 'rollback' };
+export type Tipo = 'bicho' | 'cuspidor' | 'pico' | 'vazamento' | 'atraso' | 'balao' | 'recado' | 'fantasma' | 'caixa' | 'nuvem' | 'fogo' | 'robo' | 'bola';
+export type Inimigo = { tipo: Tipo; x: number; y: number; x0: number; y0: number; vx: number; v: number; amp: number; fase: number; t: number; vida: number; aviso: number; cospe: number; pisca: number; giro: number };
+export type TipoChefe = 'linha404' | 'fila' | 'ghost' | 'carrinho' | 'apagao' | 'queimada' | 'ddos' | 'tela_azul' | 'sexta' | 'omega';
+export type Parte = { a: number; x: number; y: number; vida: number; pisca: number };
+export type Chefe = {
+  tipo: TipoChefe; x: number; y: number; vx: number; vida: number; total: number; t: number; solta: number; pisca: number; morrendo: number;
+  /** o que ele está fazendo, e há quanto tempo */
+  modo: number; relogio: number; alvo: number;
+  /** 0 = à vista, 1 = sumido */
+  some: number;
+  partes: Parte[];
+  /** quantas partes ainda podem entrar */
+  reserva: number;
+};
+export type Item = { x: number; y: number; tipo: 'cafe' | 'escudo' | 'rollback' | 'hotfix' };
 export type Rack = { vida: number; fora: number; pisca: number };
+export type Tiro = { x: number; y: number; vx: number };
+export type Gosma = { x: number; y: number; vx: number; v: number; tipo: 'gosma' | 'lag' | 'moeda' };
+export type Raio = { x: number; t: number; pego: boolean };
 export type Fagulha = { x: number; y: number; vx: number; vy: number; t: number; dura: number; cor: string; g: number };
 export type Estouro = { x: number; y: number; t: number; r: number };
 export type Aviso = { x: number; y: number; texto: string; t: number };
-export type Evento = 'tiro' | 'acerto' | 'morte' | 'dano' | 'caiu' | 'voltou' | 'item' | 'rollback' | 'hora' | 'chefe' | 'chefe_acerto' | 'chefe_morte' | 'pico' | 'venceu' | 'perdeu';
+export type Evento = 'tiro' | 'acerto' | 'morte' | 'dano' | 'caiu' | 'voltou' | 'item' | 'rollback' | 'hora' | 'chefe' | 'chefe_acerto' | 'chefe_morte' | 'segunda_forma' | 'pico' | 'mira' | 'raio' | 'aterrou' | 'lag' | 'venceu' | 'perdeu';
 
 export type Jogo = {
+  /** 0 a 8 */
+  fase: number;
+  /** -1 antes de começar; a última é a do chefe */
+  rodada: number;
+  /** segundos desde que a rodada começou */
+  rodou: number;
   t: number;
   minutos: number;
-  hora: number;
   estado: 'jogando' | 'venceu' | 'perdeu';
   fim: number;
   x: number;
@@ -36,15 +58,21 @@ export type Jogo = {
   recarga: number;
   cafe: number;
   escudo: number;
+  hotfix: number;
+  /** a cadeira travada */
+  lag: number;
   rollbacks: number;
   buraco: number; // 0 = fechado, senão segundos desde que abriu
   segurando: boolean;
-  tiros: { x: number; y: number }[];
-  gosmas: { x: number; y: number; v: number }[];
+  tiros: Tiro[];
+  gosmas: Gosma[];
+  raios: Raio[];
   inimigos: Inimigo[];
   itens: Item[];
   racks: Rack[];
   chefe: Chefe | null;
+  /** quanto a luz já caiu, de 0 a 1 */
+  escuro: number;
   agenda: { t: number; f: () => void }[];
   fagulhas: Fagulha[];
   estouros: Estouro[];
@@ -53,10 +81,15 @@ export type Jogo = {
   pontos: number;
   sla: number;
   seguidos: number;
+  /** os números da partida toda e os da fase, para a conta no fim */
   corrigidos: number;
   noAr: number;
+  jogado: number;
+  antes: { corrigidos: number; noAr: number; jogado: number; pontos: number };
   ultimoCaido: number;
   fichas: number;
+  /** quantas dessas fichas foram nesta fase: cada uma deixa o chefe um pouco mais fraco */
+  tentativas: number;
   eventos: Evento[];
   acaso: () => number;
 };
@@ -71,100 +104,140 @@ function sorteio(semente: number) {
   };
 }
 
-export function novoJogo(semente = Date.now()): Jogo {
-  const j: Jogo = {
-    t: 0, minutos: 0, hora: -1, estado: 'jogando', fim: 0,
-    x: LARG / 2, vx: 0, recarga: 0, cafe: 0, escudo: 0, rollbacks: 2, buraco: 0, segurando: false,
-    tiros: [], gosmas: [], inimigos: [], itens: [], racks: Array.from({ length: RACKS }, () => ({ vida: 3, fora: 0, pisca: 0 })),
-    chefe: null, agenda: [], fagulhas: [], estouros: [], avisos: [], treme: 0,
-    pontos: 0, sla: 1, seguidos: 0, corrigidos: 0, noAr: 0, ultimoCaido: 0, fichas: 0, eventos: [], acaso: sorteio(semente),
+/** Tudo o que recomeça do zero a cada noite e a cada ficha. */
+const limpa = () => ({
+  rodada: -1, rodou: 0, minutos: 0, estado: 'jogando' as const, fim: 0,
+  x: LARG / 2, vx: 0, recarga: 0, cafe: 0, escudo: 0, hotfix: 0, lag: 0, buraco: 0, segurando: true,
+  tiros: [], gosmas: [], raios: [], inimigos: [], itens: [], chefe: null, escuro: 0, agenda: [], avisos: [],
+  racks: Array.from({ length: RACKS }, () => ({ vida: 3, fora: 0, pisca: 0 })),
+});
+
+export function novoJogo(semente = Date.now(), fase = 0): Jogo {
+  return {
+    ...limpa(), fase, t: 0, rollbacks: 2, fagulhas: [], estouros: [], treme: 0,
+    pontos: 0, sla: 1, seguidos: 0, corrigidos: 0, noAr: 0, jogado: 0, antes: { corrigidos: 0, noAr: 0, jogado: 0, pontos: 0 },
+    ultimoCaido: 0, fichas: 0, tentativas: 0, eventos: [], acaso: sorteio(semente),
   };
-  return j;
 }
 
-/** Ficha nova: a mesma hora recomeça com tudo de pé, e os pontos voltam a zero. */
+/** Ficha nova: a mesma rodada recomeça com tudo de pé, e os pontos voltam a zero. */
 export function continuar(j: Jogo) {
-  j.minutos = Math.max(0, j.hora) * 60;
-  Object.assign(j, { hora: -1, estado: 'jogando', fim: 0, x: LARG / 2, vx: 0, recarga: 0, cafe: 0, escudo: 0, rollbacks: 2, buraco: 0, tiros: [], gosmas: [], inimigos: [], itens: [], chefe: null, agenda: [], pontos: 0, sla: 1, seguidos: 0, t: 0, noAr: 0 });
+  const rodada = Math.max(0, j.rodada);
+  Object.assign(j, limpa(), { rollbacks: 3, pontos: 0, sla: 1, seguidos: 0, corrigidos: 0, noAr: 0, jogado: 0, antes: { corrigidos: 0, noAr: 0, jogado: 0, pontos: 0 } });
+  j.minutos = rodada * horasDaRodada(j);
+  j.escudo = 6;
   j.fichas++;
-  for (const r of j.racks) Object.assign(r, { vida: 3, fora: 0, pisca: 0.5 });
+  j.tentativas++;
+  for (const r of j.racks) r.pisca = 0.5;
 }
 
-// ---------- quem entra em cada hora ----------
+/** Outra noite, em outro sistema. Os pontos seguem, e quem chegou até aqui ganha um rollback. */
+export function proxima(j: Jogo) {
+  Object.assign(j, limpa());
+  j.fase++;
+  j.tentativas = 0;
+  j.rollbacks = Math.min(4, j.rollbacks + 1);
+  j.antes = { corrigidos: j.corrigidos, noAr: j.noAr, jogado: j.jogado, pontos: j.pontos };
+}
 
-function nasce(j: Jogo, tipo: Tipo, x: number, y: number, v: number, amp = 0, fase = 0) {
-  v *= RITMO[Math.max(0, j.hora)];
-  j.inimigos.push({ tipo, x, y, x0: x, v, amp, fase, t: 0, vida: tipo === 'vazamento' ? 3 : 1, aviso: tipo === 'pico' ? 0.75 : 0, cospe: 1.5 + j.acaso() * 3, pisca: 0, giro: 0 });
+const horasDaRodada = (j: Jogo) => HORA_DO_CHEFE / FASES[j.fase].turmas.length;
+
+// ---------- quem é quem ----------
+
+/** vida, quanto vale e metade do tamanho que o tiro acerta */
+const FICHA: Record<Tipo, { vida: number; vale: number; rx: number; ry: number }> = {
+  bicho: { vida: 1, vale: 50, rx: 8.5, ry: 8.5 },
+  cuspidor: { vida: 1, vale: 80, rx: 8.5, ry: 8.5 },
+  pico: { vida: 1, vale: 100, rx: 7, ry: 8.5 },
+  vazamento: { vida: 3, vale: 60, rx: 8, ry: 8 },
+  atraso: { vida: 1, vale: 70, rx: 8.5, ry: 8.5 },
+  balao: { vida: 1, vale: 60, rx: 10.5, ry: 8 },
+  recado: { vida: 1, vale: 40, rx: 7, ry: 6 },
+  fantasma: { vida: 1, vale: 120, rx: 8.5, ry: 9 },
+  caixa: { vida: 3, vale: 120, rx: 9, ry: 9 },
+  nuvem: { vida: 4, vale: 200, rx: 14, ry: 9 },
+  fogo: { vida: 1, vale: 60, rx: 7.5, ry: 9 },
+  robo: { vida: 1, vale: 70, rx: 8, ry: 8 },
+  bola: { vida: 1, vale: 90, rx: 8.5, ry: 8.5 },
+};
+
+export function nasce(j: Jogo, tipo: Tipo, x: number, y: number, v: number, mais: { amp?: number; fase?: number; vx?: number } = {}) {
+  v *= FASES[j.fase].ritmo;
+  j.inimigos.push({
+    tipo, x, y, x0: x, y0: y, v, vx: mais.vx ?? 0, amp: mais.amp ?? 0, fase: mais.fase ?? 0, t: 0, vida: FICHA[tipo].vida, aviso: tipo === 'pico' ? 0.75 : 0,
+    cospe: tipo === 'nuvem' ? 1.4 : tipo === 'fogo' ? 1.5 + j.acaso() * 1.3 : 1.5 + j.acaso() * 3, pisca: 0, giro: 0,
+  });
   if (tipo === 'pico') j.eventos.push('pico');
 }
 
-function fila(j: Jogo, n: number, v: number, tipo: Tipo = 'bicho') {
-  const vao = 21;
-  const meia = ((n - 1) * vao) / 2;
-  const cx = meia + 26 + j.acaso() * (LARG - 2 * meia - 52);
-  const fase = j.acaso() * 6;
-  for (let i = 0; i < n; i++) nasce(j, tipo, cx - meia + i * vao, -10 - (i % 2) * 14, v, 13, fase);
+export const naTela = (j: Jogo) => 16 + j.acaso() * (LARG - 32);
+export const cospe = (j: Jogo, x: number, y: number, v: number, vx = 0, tipo: Gosma['tipo'] = 'gosma') => j.gosmas.push({ x, y, v, vx, tipo });
+export function mira(j: Jogo, x: number) {
+  j.raios.push({ x: Math.max(12, Math.min(LARG - 12, x)), t: 0, pego: false });
+  j.eventos.push('mira');
 }
 
-function cunha(j: Jogo, n: number, v: number, tipo: Tipo = 'bicho') {
-  const vao = 18;
-  const meia = ((n - 1) * vao) / 2;
-  const cx = meia + 16 + j.acaso() * (LARG - 2 * meia - 32);
-  for (let i = 0; i < n; i++) nasce(j, tipo, cx - meia + i * vao, -10 - Math.abs(i - (n - 1) / 2) * 13, v, 0);
-}
+/** O fantasma só leva tiro enquanto aparece. */
+export const sumido = (i: Inimigo) => i.tipo === 'fantasma' && (i.t + i.fase) % 2.5 > 1.55;
 
-function cobra(j: Jogo, quando: number, n: number, v: number, tipo: Tipo = 'bicho') {
-  const cx = 74 + j.acaso() * (LARG - 148);
-  const lado = j.acaso() < 0.5 ? 0 : Math.PI;
-  for (let i = 0; i < n; i++) j.agenda.push({ t: quando + i * 0.42, f: () => nasce(j, tipo, cx, -10, v, 58, lado) });
-}
+/** Como cada um se mexe. Quem não está aqui só desce. */
+const ANDA: Partial<Record<Tipo, (j: Jogo, i: Inimigo, dt: number) => void>> = {
+  // para, dispara, para de novo
+  atraso(_, i, dt) {
+    i.y += i.v * ((i.t + i.fase) % 0.95 < 0.26 ? 3.1 : 0.12) * dt;
+  },
+  recado(_, i, dt) {
+    i.y += i.v * dt;
+    quica(i, dt);
+  },
+  bola(_, i, dt) {
+    i.y += i.v * dt;
+    quica(i, dt);
+  },
+  // cruza o céu; quando a carga enche, mira um raio
+  nuvem(j, i, dt) {
+    i.x += i.vx * dt;
+    i.y = i.y0 + Math.sin(i.t * 2) * 3;
+    if (i.x > 14 && i.x < LARG - 14 && (i.cospe -= dt) < 0) {
+      i.cospe = 2.7;
+      mira(j, i.x);
+    }
+    if (i.x < -20 || i.x > LARG + 20) i.vida = -1;
+  },
+  // quem demora a apagar vê o fogo dobrar
+  fogo(j, i, dt) {
+    i.y += i.v * dt;
+    i.x = i.x0 + Math.sin(i.t * 3 + i.fase) * 5;
+    if (i.y > 30 && i.y < CHAO - 60 && (i.cospe -= dt) < 0) {
+      i.cospe = 99;
+      if (j.inimigos.filter((k) => k.tipo === 'fogo').length < 14) {
+        const lado = i.x < 40 ? 1 : i.x > LARG - 40 ? -1 : j.acaso() < 0.5 ? 1 : -1;
+        nasce(j, 'fogo', i.x0 + lado * 19, i.y - 6, i.v / FASES[j.fase].ritmo, { fase: i.fase + 1 });
+      }
+    }
+  },
+  // marcha em bloco, aos passos: de lado, de lado, desce
+  robo(_, i) {
+    const n = Math.floor(i.t / (4.4 / i.v));
+    const volta = Math.floor(n / 5);
+    const dentro = Math.min(4, n % 5);
+    i.x = i.x0 + (volta % 2 ? 4 - dentro : dentro) * 7 - 14;
+    i.y = i.y0 + volta * 13 + (n > 0 ? 6 : 0);
+  },
+};
 
-const naTela = (j: Jogo) => 16 + j.acaso() * (LARG - 32);
-
-function preparaHora(j: Jogo, h: number) {
-  const t = j.t;
-  const em = (s: number, f: () => void) => j.agenda.push({ t: t + s, f });
-  if (h === 0) {
-    em(0.8, () => fila(j, 5, 20));
-    em(4.6, () => cunha(j, 5, 22));
-    cobra(j, t + 8.6, 6, 26);
-    em(12.8, () => fila(j, 7, 24));
-  } else if (h === 1) {
-    em(1.0, () => fila(j, 7, 25));
-    for (let i = 0; i < 7; i++) em(2.6 + i * 1.9, () => nasce(j, 'pico', naTela(j), 22, 150));
-    cobra(j, t + 5.8, 8, 29);
-    em(11.6, () => cunha(j, 7, 27));
-  } else if (h === 2) {
-    for (let i = 0; i < 6; i++) em(1 + i * 2.5, () => nasce(j, 'vazamento', naTela(j), -8, 16));
-    em(3.0, () => fila(j, 6, 26, 'cuspidor'));
-    cobra(j, t + 7.4, 7, 31);
-    em(12.2, () => cunha(j, 7, 27, 'cuspidor'));
-  } else if (h === 3) {
-    for (let i = 0; i < 15; i++) em(0.9 + i * 1.02, () => nasce(j, 'pico', i % 3 ? naTela(j) : j.x, 22, 172));
-    em(2.0, () => fila(j, 7, 29));
-    cobra(j, t + 5.6, 8, 33);
-    em(10.6, () => fila(j, 8, 30, 'cuspidor'));
-  } else if (h === 4) {
-    em(0.8, () => cunha(j, 9, 32));
-    for (let i = 0; i < 4; i++) em(2 + i * 3.6, () => nasce(j, 'vazamento', naTela(j), -8, 18));
-    for (let i = 0; i < 10; i++) em(2.2 + i * 1.4, () => nasce(j, 'pico', naTela(j), 22, 185));
-    cobra(j, t + 4.4, 9, 37);
-    em(8.8, () => fila(j, 8, 33, 'cuspidor'));
-    cobra(j, t + 11.6, 9, 38, 'cuspidor');
-  } else if (h === 5) {
-    em(1.6, () => {
-      j.chefe = { x: LARG / 2, y: -34, vx: 36, vida: 84, total: 84, t: 0, solta: 2.2, pisca: 0, morrendo: 0 };
-      j.eventos.push('chefe');
-    });
+function quica(i: Inimigo, dt: number) {
+  i.x += i.vx * dt;
+  if (i.x < 9 || i.x > LARG - 9) {
+    i.vx = Math.abs(i.vx) * (i.x < 9 ? 1 : -1);
+    i.x = Math.max(9, Math.min(LARG - 9, i.x));
   }
-  const brinde: Record<number, Item['tipo']> = { 1: 'cafe', 2: 'escudo', 3: 'cafe', 4: 'escudo', 5: 'cafe' };
-  if (brinde[h]) em(h === 5 ? 0.5 : 7.5, () => j.itens.push({ x: naTela(j), y: -8, tipo: brinde[h] }));
 }
 
 // ---------- o que acontece ----------
 
-function solta(j: Jogo, x: number, y: number, n: number, cores: readonly string[], forca = 60) {
-  for (let i = 0; i < n; i++) {
+export function solta(j: Jogo, x: number, y: number, n: number, cores: readonly string[], forca = 60) {
+  for (let i = 0; i < n && j.fagulhas.length < 260; i++) {
     const a = j.acaso() * Math.PI * 2;
     const v = forca * (0.35 + j.acaso());
     j.fagulhas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 14, t: 0, dura: 0.35 + j.acaso() * 0.4, cor: cores[(j.acaso() * cores.length) | 0], g: 120 });
@@ -173,32 +246,41 @@ function solta(j: Jogo, x: number, y: number, n: number, cores: readonly string[
 
 const VERDES = ['#d9ff5c', '#3fdc4a', '#12864e', '#ffffff'];
 const ROSAS = ['#ffd0f0', '#ff5ac8', '#b0268e', '#ffffff'];
-const FOGO = ['#ffffff', '#ffe84a', '#ff9a1f', '#e3172f'];
+export const FOGO = ['#ffffff', '#ffe84a', '#ff9a1f', '#e3172f'];
 const AZUIS = ['#dff6ff', '#7af0ff', '#2f6bff', '#7a4bff'];
+const PAPEL = ['#ffe0b0', '#d9a05a', '#8a5a2e', '#ffffff'];
+const CINZAS = ['#ffffff', '#aab2cc', '#5b6078', '#7af0ff'];
+const CORES: Record<Tipo, readonly string[]> = {
+  bicho: VERDES, cuspidor: ROSAS, pico: FOGO, vazamento: AZUIS, atraso: FOGO, balao: VERDES, recado: VERDES,
+  fantasma: AZUIS, caixa: PAPEL, nuvem: CINZAS, fogo: FOGO, robo: CINZAS, bola: ROSAS,
+};
 
-function ganha(j: Jogo, n: number, x: number, y: number) {
+export function ganha(j: Jogo, n: number, x: number, y: number) {
   const p = n * j.sla;
   j.pontos += p;
   j.avisos.push({ x, y, texto: String(p), t: 0 });
 }
 
-function corrige(j: Jogo, e: Inimigo, porBuraco = false) {
+export function corrige(j: Jogo, e: Inimigo, porBuraco = false) {
   j.corrigidos++;
   j.seguidos++;
   if (j.seguidos % 10 === 0 && j.sla < 5) j.sla++;
-  const vale = { bicho: 50, cuspidor: 80, pico: 100, vazamento: 60 + Math.round(120 / (1 + e.t)) }[e.tipo];
-  ganha(j, vale, e.x, e.y);
-  if (!porBuraco) {
-    solta(j, e.x, e.y, 9, e.tipo === 'bicho' ? VERDES : e.tipo === 'cuspidor' ? ROSAS : e.tipo === 'pico' ? FOGO : AZUIS);
-    j.estouros.push({ x: e.x, y: e.y, t: 0, r: e.tipo === 'vazamento' ? 14 : 9 });
-    if (j.acaso() < 0.045) j.itens.push({ x: e.x, y: e.y, tipo: j.acaso() < 0.6 ? 'cafe' : 'escudo' });
-    j.eventos.push('morte');
+  ganha(j, FICHA[e.tipo].vale + (e.tipo === 'vazamento' ? Math.round(120 / (1 + e.t)) : 0), e.x, e.y);
+  if (porBuraco) return;
+  solta(j, e.x, e.y, 9, CORES[e.tipo]);
+  j.estouros.push({ x: e.x, y: e.y, t: 0, r: e.tipo === 'vazamento' || e.tipo === 'nuvem' ? 14 : 9 });
+  // uma conversa respondida vira duas
+  if (e.tipo === 'balao' && e.y < CHAO - 24) for (const d of [-1, 1]) nasce(j, 'recado', e.x + d * 6, e.y, 30, { vx: d * 34 });
+  if (j.acaso() < 0.04) {
+    const q = j.acaso();
+    j.itens.push({ x: Math.max(12, Math.min(LARG - 12, e.x)), y: e.y, tipo: q < 0.45 ? 'cafe' : q < 0.75 ? 'hotfix' : 'escudo' });
   }
+  j.eventos.push('morte');
 }
 
 export const indice = (x: number) => Math.max(0, Math.min(RACKS - 1, Math.floor(x / PASSO)));
 
-function bate(j: Jogo, x: number, y: number) {
+export function bate(j: Jogo, x: number, y: number) {
   solta(j, x, y, 8, FOGO, 70);
   if (j.escudo > 0) {
     j.eventos.push('acerto');
@@ -223,7 +305,7 @@ function bate(j: Jogo, x: number, y: number) {
   }
 }
 
-const perto = (ax: number, ay: number, bx: number, by: number, rx: number, ry: number) => Math.abs(ax - bx) < rx && Math.abs(ay - by) < ry;
+export const perto = (ax: number, ay: number, bx: number, by: number, rx: number, ry: number) => Math.abs(ax - bx) < rx && Math.abs(ay - by) < ry;
 export const raioVazamento = (e: Inimigo) => Math.min(11, 5 + e.t * 0.62);
 /** onde o buraco negro do rollback se abre */
 export const CENTRO = { x: LARG / 2, y: 112 };
@@ -238,33 +320,70 @@ export function avanca(j: Jogo, e: Entrada, dt = DT) {
     return;
   }
 
-  // relógio: cada hora traz a sua turma; a última só acaba com o chefe
-  if (j.chefe) j.minutos = Math.min(359, j.minutos + (dt * 60) / 26);
-  else if (j.hora < 5) j.minutos += (dt * 60) / HORA;
-  const h = Math.min(5, Math.floor(j.minutos / 60));
-  if (h !== j.hora) {
-    j.hora = h;
+  anoitece(j, dt);
+  cadeira(j, e, dt);
+  if (j.buraco) puxa(j, dt);
+
+  for (const i of j.inimigos) anda(j, i, dt);
+  for (const t of j.tiros) {
+    t.y -= 250 * dt;
+    t.x += t.vx * dt;
+  }
+  acertos(j);
+  j.tiros = j.tiros.filter((t) => t.y > 12);
+  j.inimigos = j.inimigos.filter((i) => i.vida > 0);
+  gosmas(j, dt);
+  raios(j, dt);
+  itens(j, dt);
+  chefe(j, dt);
+  sistemas(j, dt);
+}
+
+/** O relógio: cada rodada traz a sua turma, e a última só acaba com o chefe. */
+function anoitece(j: Jogo, dt: number) {
+  const f = FASES[j.fase];
+  const horas = horasDaRodada(j);
+  j.rodou += dt;
+  if (j.chefe) j.minutos = Math.min(359, j.minutos + (dt * 60) / 15);
+  else if (j.rodada < 0) j.minutos += 0.001;
+  else if (j.rodada < f.turmas.length) j.minutos += (dt * horas) / f.turmas[j.rodada].dura;
+  const r = Math.min(f.turmas.length, Math.floor(j.minutos / horas + 1e-6));
+  if (r !== j.rodada) {
+    j.rodada = r;
+    j.rodou = 0;
     j.eventos.push('hora');
-    preparaHora(j, h);
+    const comeco = j.t;
+    const em = (s: number, faz: () => void) => j.agenda.push({ t: comeco + s, f: faz });
+    if (r < f.turmas.length) {
+      f.turmas[r].entra(j, em);
+      em(f.turmas[r].dura * 0.45, () => j.itens.push({ x: naTela(j), y: -8, tipo: r ? 'escudo' : 'cafe' }));
+    } else {
+      em(1.5, () => chegaChefe(j, f.chefe));
+      em(0.6, () => j.itens.push({ x: naTela(j), y: -8, tipo: 'hotfix' }));
+    }
   }
   for (let i = j.agenda.length - 1; i >= 0; i--) {
     if (j.agenda[i].t <= j.t) j.agenda.splice(i, 1)[0].f();
   }
+}
 
-  // cadeira
-  const alvo = Math.max(-1, Math.min(1, e.dir)) * 132;
+function cadeira(j: Jogo, e: Entrada, dt: number) {
+  j.lag = Math.max(0, j.lag - dt);
+  const alvo = Math.max(-1, Math.min(1, e.dir)) * (j.lag > 0 ? 44 : 132);
   j.vx += (alvo - j.vx) * Math.min(1, dt * (alvo ? 16 : 22));
   j.x = Math.max(11, Math.min(LARG - 11, j.x + j.vx * dt));
   j.recarga -= dt;
   j.cafe = Math.max(0, j.cafe - dt);
   j.escudo = Math.max(0, j.escudo - dt);
+  j.hotfix = Math.max(0, j.hotfix - dt);
   if (e.tiro && j.recarga <= 0 && !j.buraco) {
-    if (j.cafe > 0) j.tiros.push({ x: j.x - 5, y: JOGADOR_Y - 12 }, { x: j.x + 5, y: JOGADOR_Y - 12 });
-    else j.tiros.push({ x: j.x, y: JOGADOR_Y - 14 });
+    const y = JOGADOR_Y - 14;
+    if (j.hotfix > 0) for (const d of [-1, 0, 1]) j.tiros.push({ x: j.x + d * 4, y: y + Math.abs(d) * 3, vx: d * 46 });
+    else if (j.cafe > 0) for (const d of [-5, 5]) j.tiros.push({ x: j.x + d, y: y + 2, vx: 0 });
+    else j.tiros.push({ x: j.x, y, vx: 0 });
     j.recarga = j.cafe > 0 ? 0.105 : 0.165;
     j.eventos.push('tiro');
   }
-
   // rollback: um buraco negro engole tudo e a versão boa volta
   if (e.rollback && !j.segurando && j.rollbacks > 0 && !j.buraco) {
     j.rollbacks--;
@@ -272,120 +391,151 @@ export function avanca(j: Jogo, e: Entrada, dt = DT) {
     j.eventos.push('rollback');
   }
   j.segurando = e.rollback;
-  if (j.buraco) {
-    j.buraco += dt;
-    for (const i of j.inimigos) i.giro = Math.max(i.giro, 0.01);
-    j.gosmas.length = 0;
-    if (j.buraco > 1.5) {
-      j.buraco = 0;
-      for (const r of j.racks) {
-        if (r.fora > 0 || r.vida < 3) r.pisca = 0.5;
-        r.vida = 3;
-        r.fora = 0;
-      }
-      if (j.chefe) fere(j, 14);
-      j.eventos.push('voltou');
-    }
+}
+
+function puxa(j: Jogo, dt: number) {
+  j.buraco += dt;
+  for (const i of j.inimigos) i.giro = Math.max(i.giro, 0.01);
+  j.gosmas.length = 0;
+  j.raios.length = 0;
+  j.lag = 0;
+  if (j.buraco <= 1.5) return;
+  j.buraco = 0;
+  for (const r of j.racks) {
+    if (r.fora > 0 || r.vida < 3) r.pisca = 0.5;
+    r.vida = 3;
+    r.fora = 0;
   }
+  if (j.chefe) fere(j, 14);
+  j.eventos.push('voltou');
+}
 
-  // tiros
-  for (const t of j.tiros) t.y -= 250 * dt;
-  j.tiros = j.tiros.filter((t) => t.y > 12);
-
-  for (const i of j.inimigos) {
-    i.t += dt;
-    i.pisca = Math.max(0, i.pisca - dt);
-    if (i.giro) {
-      // caindo no buraco negro: cada vez mais perto e mais rápido
-      i.giro += dt;
-      const dx = i.x - CENTRO.x;
-      const dy = i.y - CENTRO.y;
-      const a = Math.atan2(dy, dx) + dt * (2.5 + i.giro * 9);
-      const r = Math.hypot(dx, dy) * Math.exp(-dt * (0.6 + i.giro * 4.2));
-      i.x = CENTRO.x + Math.cos(a) * r;
-      i.y = CENTRO.y + Math.sin(a) * r;
-      if (r < 9 || !j.buraco) {
-        i.vida = 0;
-        corrige(j, i, true);
-      }
-      continue;
+function anda(j: Jogo, i: Inimigo, dt: number) {
+  i.t += dt;
+  i.pisca = Math.max(0, i.pisca - dt);
+  if (i.giro) {
+    // caindo no buraco negro: cada vez mais perto e mais rápido
+    i.giro += dt;
+    const dx = i.x - CENTRO.x;
+    const dy = i.y - CENTRO.y;
+    const a = Math.atan2(dy, dx) + dt * (2.5 + i.giro * 9);
+    const r = Math.hypot(dx, dy) * Math.exp(-dt * (0.6 + i.giro * 4.2));
+    i.x = CENTRO.x + Math.cos(a) * r;
+    i.y = CENTRO.y + Math.sin(a) * r;
+    if (r < 9 || !j.buraco) {
+      i.vida = 0;
+      corrige(j, i, true);
     }
-    if (i.aviso > 0) {
-      i.aviso -= dt;
-      continue;
-    }
+    return;
+  }
+  if (i.aviso > 0) {
+    i.aviso -= dt;
+    return;
+  }
+  const jeito = ANDA[i.tipo];
+  if (jeito) jeito(j, i, dt);
+  else {
     i.y += i.v * dt;
     if (i.amp) i.x = Math.max(9, Math.min(LARG - 9, i.x0 + Math.sin(i.t * 1.7 + i.fase) * i.amp));
-    if (i.tipo === 'cuspidor' && i.y > 24 && i.y < CHAO - 70 && (i.cospe -= dt) < 0) {
-      i.cospe = 2.6 + j.acaso() * 2.4;
-      j.gosmas.push({ x: i.x, y: i.y + 8, v: 72 });
-    }
-    if (i.y >= CHAO - 3) {
-      i.vida = 0;
-      if (i.tipo === 'vazamento') {
-        bate(j, i.x - 9, CHAO);
-        bate(j, i.x + 9, CHAO);
-      } else bate(j, i.x, CHAO);
-    }
   }
+  if (i.tipo === 'cuspidor' && i.y > 24 && i.y < CHAO - 70 && (i.cospe -= dt) < 0) {
+    i.cospe = 2.6 + j.acaso() * 2.4;
+    cospe(j, i.x, i.y + 8, 72);
+  }
+  if (i.vida > 0 && i.y >= CHAO - 3) {
+    i.vida = 0;
+    if (i.tipo === 'vazamento' || i.tipo === 'caixa') {
+      bate(j, i.x - 9, CHAO);
+      bate(j, i.x + 9, CHAO);
+    } else bate(j, i.x, CHAO);
+  }
+}
 
-  // acertos
+function acertos(j: Jogo) {
+  const c = j.chefe;
   for (const t of j.tiros) {
+    if (c && !c.morrendo && CHEFES[c.tipo].acerta(j, c, t)) {
+      t.y = -99;
+      continue;
+    }
     for (const i of j.inimigos) {
-      if (i.vida <= 0 || i.giro || i.aviso > 0) continue;
-      const r = i.tipo === 'vazamento' ? raioVazamento(i) + 2 : 8.5;
-      if (!perto(t.x, t.y, i.x, i.y, i.tipo === 'pico' ? 7 : r, r)) continue;
+      if (i.vida <= 0 || i.giro || i.aviso > 0 || sumido(i)) continue;
+      const { rx, ry } = FICHA[i.tipo];
+      const cresce = i.tipo === 'vazamento' ? raioVazamento(i) - 6 : 0;
+      if (!perto(t.x, t.y, i.x, i.y, rx + cresce, ry + cresce)) continue;
       t.y = -99;
       i.pisca = 0.08;
       if (--i.vida <= 0) corrige(j, i);
-      else j.eventos.push('acerto');
+      else {
+        // sem o paraquedas, a caixa despenca
+        if (i.tipo === 'caixa' && i.vida === 2) i.v = 62;
+        j.eventos.push('acerto');
+      }
       break;
     }
-    const c = j.chefe;
-    if (c && !c.morrendo && t.y > 0 && perto(t.x, t.y, c.x, c.y, 35, 17)) {
-      t.y = -99;
-      fere(j, 1);
-    }
   }
-  j.tiros = j.tiros.filter((t) => t.y > 0);
-  j.inimigos = j.inimigos.filter((i) => i.vida > 0);
+}
 
-  for (const g of j.gosmas) {
+function gosmas(j: Jogo, dt: number) {
+  j.gosmas = j.gosmas.filter((g) => {
     g.y += g.v * dt;
+    g.x += g.vx * dt;
+    if (g.x < 3 || g.x > LARG - 3) g.vx = -g.vx;
+    if (g.tipo === 'lag' && perto(g.x, g.y, j.x, JOGADOR_Y, 14, 11)) {
+      j.lag = 1.5;
+      j.avisos.push({ x: j.x, y: JOGADOR_Y - 16, texto: 'LAG!', t: 0 });
+      j.eventos.push('lag');
+      return false;
+    }
     if (g.y >= CHAO - 2) {
       bate(j, g.x, CHAO);
-      g.y = 999;
+      return false;
     }
-  }
-  j.gosmas = j.gosmas.filter((g) => {
     // o tiro também apaga a gosma
-    const t = j.tiros.find((k) => perto(k.x, k.y, g.x, g.y, 4, 7));
-    if (t) {
-      t.y = -99;
-      solta(j, g.x, g.y, 4, ROSAS, 40);
-      return false;
-    }
-    return g.y < 900;
+    const t = j.tiros.find((k) => perto(k.x, k.y, g.x, g.y, g.tipo === 'gosma' ? 4 : 6, 7));
+    if (!t) return true;
+    t.y = -99;
+    solta(j, g.x, g.y, 4, g.tipo === 'gosma' ? ROSAS : g.tipo === 'lag' ? AZUIS : FOGO, 40);
+    return false;
   });
+}
 
-  for (const i of j.itens) i.y += 44 * dt;
+/** O raio cai onde mirou. Quem estiver embaixo serve de fio terra e salva o sistema. */
+function raios(j: Jogo, dt: number) {
+  j.raios = j.raios.filter((r) => {
+    const antes = r.t;
+    r.t += dt;
+    if (antes < MIRA && r.t >= MIRA) {
+      r.pego = Math.abs(j.x - r.x) < 18;
+      j.eventos.push('raio');
+      if (r.pego) {
+        ganha(j, 150, j.x, JOGADOR_Y - 18);
+        solta(j, j.x, JOGADOR_Y, 14, AZUIS, 80);
+        j.eventos.push('aterrou');
+      } else bate(j, r.x, CHAO);
+    }
+    return r.t < MIRA + 0.28;
+  });
+}
+
+function itens(j: Jogo, dt: number) {
   j.itens = j.itens.filter((i) => {
-    if (perto(i.x, i.y, j.x, JOGADOR_Y, 17, 15)) {
-      if (i.tipo === 'cafe') j.cafe = 8;
-      else if (i.tipo === 'escudo') j.escudo = 9;
-      else j.rollbacks++;
-      j.pontos += 200;
-      solta(j, i.x, i.y, 10, AZUIS, 50);
-      j.eventos.push('item');
-      return false;
-    }
-    return i.y < CHAO + 6;
+    i.y += 44 * dt;
+    if (!perto(i.x, i.y, j.x, JOGADOR_Y, 17, 15)) return i.y < CHAO + 6;
+    if (i.tipo === 'cafe') j.cafe = 8;
+    else if (i.tipo === 'escudo') j.escudo = 9;
+    else if (i.tipo === 'hotfix') j.hotfix = 8;
+    else j.rollbacks = Math.min(4, j.rollbacks + 1);
+    j.pontos += 200;
+    solta(j, i.x, i.y, 10, AZUIS, 50);
+    j.eventos.push('item');
+    return false;
   });
+}
 
-  chefe(j, dt);
-
-  // sistemas: quem caiu volta sozinho depois de um tempo
-  let de_pe = 0;
+/** Quem caiu volta sozinho depois de um tempo. */
+function sistemas(j: Jogo, dt: number) {
+  let dePe = 0;
   for (const r of j.racks) {
     r.pisca = Math.max(0, r.pisca - dt);
     if (r.fora > 0) {
@@ -397,16 +547,27 @@ export function avanca(j: Jogo, e: Entrada, dt = DT) {
         j.eventos.push('voltou');
       }
     }
-    if (r.fora <= 0) de_pe++;
+    if (r.fora <= 0) dePe++;
   }
-  j.noAr += (dt * de_pe) / RACKS;
-  if (RACKS - de_pe >= LIMITE && !j.buraco) {
+  j.jogado += dt;
+  j.noAr += (dt * dePe) / RACKS;
+  if (RACKS - dePe >= LIMITE && !j.buraco && !j.chefe?.morrendo) {
     j.estado = 'perdeu';
     j.eventos.push('perdeu');
   }
 }
 
-function fere(j: Jogo, n: number) {
+// ---------- o chefe ----------
+
+function chegaChefe(j: Jogo, tipo: TipoChefe) {
+  const { vida: inteira, comeca } = CHEFES[tipo];
+  const vida = Math.round(inteira * Math.max(0.55, 1 - j.tentativas * 0.12));
+  j.chefe = { tipo, x: LARG / 2, y: -40, vx: 0, vida, total: vida, t: 0, solta: 1.6, pisca: 0, morrendo: 0, modo: 0, relogio: 0, alvo: LARG / 2, some: 0, partes: [], reserva: 0 };
+  comeca?.(j, j.chefe);
+  j.eventos.push('chefe');
+}
+
+export function fere(j: Jogo, n: number) {
   const c = j.chefe;
   if (!c || c.morrendo) return;
   c.vida -= n;
@@ -416,60 +577,65 @@ function fere(j: Jogo, n: number) {
     return;
   }
   c.morrendo = 0.001;
+  c.some = 0;
   j.gosmas.length = 0;
+  j.raios.length = 0;
   for (const i of j.inimigos) {
     i.vida = 0;
     corrige(j, i);
   }
+  j.inimigos.length = 0;
   j.eventos.push('chefe_morte');
 }
 
+/** segundos entre a última pancada e o clarão */
+export const QUEDA = 2.2;
+
 function chefe(j: Jogo, dt: number) {
   const c = j.chefe;
+  const apaga = c && !c.morrendo && !j.buraco ? (CHEFES[c.tipo].escuro?.(c) ?? 0) : 0;
+  j.escuro += (apaga - j.escuro) * Math.min(1, dt * 3);
   if (!c) return;
   c.t += dt;
   c.pisca = Math.max(0, c.pisca - dt);
-  if (c.morrendo) {
-    const antes = Math.floor(c.morrendo * 7);
-    c.morrendo += dt;
-    c.y += dt * 9;
-    if (Math.floor(c.morrendo * 7) !== antes) {
-      const x = c.x - 30 + j.acaso() * 60;
-      const y = c.y - 14 + j.acaso() * 28;
-      j.estouros.push({ x, y, t: 0, r: 16 });
-      solta(j, x, y, 10, FOGO, 90);
-      j.treme = 0.2;
-      j.eventos.push('morte');
-    }
-    if (c.morrendo > 2.2) {
-      j.chefe = null;
-      ganha(j, 3000, c.x, c.y);
-      solta(j, c.x, c.y, 60, FOGO, 150);
-      j.estouros.push({ x: c.x, y: c.y, t: 0, r: 44 });
-      j.minutos = 360;
-      j.estado = 'venceu';
-      j.pontos += j.racks.filter((r) => r.fora <= 0).length * 500;
-      j.eventos.push('venceu');
+  if (!c.morrendo) {
+    if (!j.buraco) {
+      c.relogio += dt;
+      c.solta -= dt;
+      CHEFES[c.tipo].passo(j, c, dt);
     }
     return;
   }
-  if (c.y < 50) c.y = Math.min(50, c.y + dt * 26);
-  const brava = c.vida < c.total / 2;
-  c.x += c.vx * dt * (brava ? 1.6 : 1);
-  if (c.x < 40 || c.x > LARG - 40) {
-    c.vx = Math.abs(c.vx) * (c.x < 40 ? 1 : -1);
-    c.x = Math.max(40, Math.min(LARG - 40, c.x));
+
+  const antes = Math.floor(c.morrendo * 7);
+  c.morrendo += dt;
+  c.y += dt * 9;
+  if (Math.floor(c.morrendo * 7) !== antes) {
+    const x = c.x - 30 + j.acaso() * 60;
+    const y = c.y - 14 + j.acaso() * 28;
+    j.estouros.push({ x, y, t: 0, r: 16 });
+    solta(j, x, y, 10, FOGO, 90);
+    j.treme = 0.2;
+    j.eventos.push('morte');
   }
-  if (j.buraco) return;
-  c.solta -= dt;
-  if (c.solta <= 0) {
-    c.solta = brava ? 1.15 : 1.7;
-    const n = Math.floor(c.t / 2) % 3;
-    if (n === 0) for (const d of [-22, 0, 22]) nasce(j, 'bicho', c.x + d, c.y + 18, 34, 10, d);
-    else if (n === 1) for (const d of [-26, 26]) j.gosmas.push({ x: c.x + d, y: c.y + 18, v: 84 });
-    else nasce(j, 'pico', brava ? j.x : naTela(j), 26, 165);
-    if (brava && j.acaso() < 0.35) nasce(j, 'cuspidor', c.x, c.y + 18, 28, 16);
+  if (c.morrendo < QUEDA) return;
+  solta(j, c.x, c.y, 60, FOGO, 150);
+  j.estouros.push({ x: c.x, y: c.y, t: 0, r: 44 });
+  ganha(j, 3000, c.x, c.y);
+  const volta = CHEFES[c.tipo].voltaComo;
+  if (volta) {
+    // achou que tinha acabado?
+    const { x, y } = c;
+    chegaChefe(j, volta);
+    Object.assign(j.chefe as Chefe, { x, y });
+    j.eventos.push('segunda_forma');
+    return;
   }
+  j.chefe = null;
+  j.minutos = 360;
+  j.estado = 'venceu';
+  j.pontos += j.racks.filter((r) => r.fora <= 0).length * 500;
+  j.eventos.push('venceu');
 }
 
 function efeitos(j: Jogo, dt: number) {
@@ -490,34 +656,13 @@ function efeitos(j: Jogo, dt: number) {
   j.avisos = j.avisos.filter((a) => a.t < 0.7);
 }
 
-/** Quanto tempo os sistemas ficaram de pé, em porcentagem. */
-export const uptime = (j: Jogo) => (j.t > 0 ? Math.min(100, (100 * j.noAr) / Math.max(0.01, j.t - j.fim)) : 100);
+/** Quanto tempo os sistemas ficaram de pé, em porcentagem: na partida toda ou só nesta fase. */
+export function uptime(j: Jogo, soFase = false) {
+  const tempo = j.jogado - (soFase ? j.antes.jogado : 0);
+  return tempo > 0 ? Math.min(100, (100 * (j.noAr - (soFase ? j.antes.noAr : 0))) / tempo) : 100;
+}
+
 export const relogio = (j: Jogo) => {
   const m = Math.floor(j.minutos);
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor((m % 60) / 10) * 10 === 60 ? 0 : m % 60).padStart(2, '0')}`;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
-
-/** Piloto automático: joga sozinho na vitrine e serve para medir a dificuldade. */
-export function piloto(j: Jogo, opc: { erro?: number; bomba?: boolean } = {}): Entrada {
-  const erro = opc.erro ?? 3;
-  let alvo: { x: number; peso: number } | null = null;
-  const pensa = (x: number, y: number, v: number, extra = 0) => {
-    const falta = (CHAO - y) / Math.max(12, v);
-    const longe = Math.abs(x - j.x) / 132;
-    const peso = 100 / (1 + falta) - longe * 9 + extra;
-    if (!alvo || peso > alvo.peso) alvo = { x, peso };
-  };
-  for (const i of j.inimigos) {
-    if (i.giro) continue;
-    const sobe = (JOGADOR_Y - i.y) / 250;
-    const x = i.amp ? i.x0 + Math.sin((i.t + sobe) * 1.7 + i.fase) * i.amp : i.x;
-    pensa(x, i.y, i.v, j.racks[indice(i.x)].fora > 0 ? -12 : 0);
-  }
-  for (const g of j.gosmas) pensa(g.x, g.y, g.v, 4);
-  for (const i of j.itens) if (i.y > 90) pensa(i.x, i.y, 60, 14);
-  if (j.chefe && !j.chefe.morrendo) pensa(j.chefe.x + j.chefe.vx * 0.5, 40, 12, 6);
-  const a = alvo as { x: number; peso: number } | null;
-  const d = a ? a.x - j.x + Math.sin(j.t * 2.3) * erro : 0;
-  const caidos = j.racks.filter((r) => r.fora > 0).length;
-  return { dir: Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 12)), tiro: true, rollback: (opc.bomba ?? true) && (caidos >= LIMITE - 1 || j.inimigos.length > 15) && Math.floor(j.t * 4) % 4 === 0 };
-}

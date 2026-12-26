@@ -6,7 +6,7 @@ O código do meu portfólio: **[portifolio-cdevs.vercel.app](https://portifolio-
 
 ## O que tem aqui
 
-- **Um fliperama que funciona.** A máquina da capa é uma foto 3D e, no vidro dela, o jogo está rodando. Em Plantão, os bugs chegam à noite e você segura os meus sistemas no ar até as 06:00. Joga com teclado, controle, mouse ou dedo.
+- **Um fliperama que funciona.** A máquina da capa é uma foto 3D e, no vidro dela, o jogo está rodando. Em Plantão, os bugs chegam à noite e você segura os meus sistemas no ar até as 06:00. São nove fases: uma em cada sistema meu e a última numa sexta-feira, às 17:59. Cada uma tem cenário, música, inimigos e chefe próprios. Joga com teclado, controle, mouse ou dedo.
 - **No ar agora.** O navegador de quem visita pede um arquivo a cada sistema meu, mede a resposta e monta o placar com os tempos.
 - **Escolha a máquina.** Cada projeto é um gabinete e responde o que acontece quando ele para.
 - **Do commit ao ar.** Trechos dos arquivos que testam, publicam e mantêm meus projetos no ar, com link para o original.
@@ -43,9 +43,26 @@ Depois abra [http://localhost:3000](http://localhost:3000).
 | `app/` | As páginas em cada idioma, a página 404 e o CSS |
 | `componentes/` | As partes da página |
 | `conteudo/` | Os textos, a lista de projetos e os trechos de código |
-| `jogo/` | O jogo: regras em `motor.ts`, telas e placar em `maquina.ts`, desenhos em `arte.ts`, tubo em `tubo.ts` e som em `som.ts` |
+| `jogo/` | O jogo, explicado logo abaixo |
 | `public/` | Fotos e ícones |
-| `ferramentas/` | Os programas que geram as máquinas, as paisagens, a letra do jogo e o cartão de compartilhamento |
+| `ferramentas/` | Os programas que geram as máquinas, as paisagens, a letra do jogo e o cartão de compartilhamento, e o que mede a dificuldade das fases |
+
+## Por dentro do jogo
+
+| Arquivo | O que faz |
+|---|---|
+| `motor.ts` | As regras. Não desenha nem toca nada, por isso roda também sem tela |
+| `fases.ts` | O que chega em cada round das nove noites |
+| `chefes.ts` | Como cada chefe anda, ataca e apanha |
+| `cenarios.ts` | Os lugares, da meia-noite às seis da manhã |
+| `arte.ts` e `arte_chefes.ts` | Os bonecos, desenhados em grades de letras |
+| `tela.ts` e `fonte.ts` | As telas e a letra |
+| `maquina.ts` | Vitrine, escolha de fase, partida, continue e placar |
+| `som.ts` | As músicas, escritas nota por nota, e os efeitos |
+| `tubo.ts` | A TV de tubo, em WebGL |
+| `piloto.ts` | Joga sozinho na vitrine |
+
+O piloto também mede a dificuldade. `node ferramentas/dificuldade.ts` joga cada fase dezenas de vezes, com mira boa e ruim, e mostra quantas partidas terminam em vitória.
 
 ## Como o jogo entra na foto
 

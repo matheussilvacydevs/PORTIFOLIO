@@ -1,5 +1,5 @@
 // Os desenhos do PLANTÃO. Nenhuma imagem pronta: cada boneco é uma grade de letras, e o cenário é pintado ponto a ponto.
-import { ALT, CENTRO, CHAO, LARG, PASSO, VOLTA, raioVazamento, type Chefe, type Inimigo, type Item, type Rack } from './motor.ts';
+import { ALT, CENTRO, CHAO, JOGADOR_Y, LARG, MIRA, PASSO, VOLTA, raioVazamento, sumido, type Gosma, type Inimigo, type Item, type Rack, type Raio, type Tipo } from './motor.ts';
 import { escreve } from './fonte.ts';
 
 export type Pincel = CanvasRenderingContext2D;
@@ -8,21 +8,24 @@ const COR: Record<string, string> = {
   k: '#0b0630', g: '#3fdc4a', G: '#12864e', l: '#d9ff5c', y: '#ffe84a', o: '#ff9a1f', r: '#e3172f', R: '#8c0a22',
   w: '#ffffff', c: '#7af0ff', b: '#2f6bff', B: '#16349c', p: '#ff5ac8', P: '#ffd0f0', q: '#b0268e', v: '#7a4bff', V: '#3a1a8c',
   s: '#f2b48a', S: '#c97f5a', h: '#2a1a2e', n: '#5b6078', N: '#2e3148', m: '#aab2cc', t: '#6b3a1e', d: '#8fe0a0', D: '#e79ad6',
+  e: '#d9a05a', E: '#a86f35', f: '#f4d8a0', a: '#a8e4f4', A: '#5aa6dc',
 };
 
-export function folha(w: number, h: number): [HTMLCanvasElement, Pincel] {
+type Folha = [HTMLCanvasElement, Pincel];
+export function folha(w: number, h: number): Folha {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const x = c.getContext('2d') as Pincel;
+  // são milhares de quadradinhos por quadro: na memória comum sai bem mais barato que na placa de vídeo
+  const x = c.getContext('2d', { willReadFrequently: true }) as Pincel;
   x.imageSmoothingEnabled = false;
   return [c, x];
 }
 
 type Carimbo = { w: number; h: number; img: HTMLCanvasElement; branco: HTMLCanvasElement };
 
-function carimbo(desenho: string, troca: Record<string, string> = {}): Carimbo {
-  const linhas = desenho.trim().split(/\s+/);
+function carimbo(desenho: string, troca: Record<string, string> = {}, espelho = false): Carimbo {
+  const linhas = desenho.trim().split(/\s+/).map((l) => (espelho ? [...l].reverse().join('') : l));
   const w = linhas[0].length;
   const h = linhas.length;
   const [img, a] = folha(w, h);
@@ -68,6 +71,45 @@ d...kkkkkkk...d
 ..d.kGrGrGk.d..
 .d...kkkkk...d.`;
 const ROSA = { g: 'p', G: 'q', l: 'P', d: 'D' };
+const FOGO = `
+.......o.......
+......oo.......
+......oyo...o..
+..o..ooyyo.oo..
+..oo.oyyyooyo..
+.oyooyyyyyyyoo.
+.oyyyyywwyyyyo.
+ooyykywwwykyyoo
+oyyykkwwwkkyyyo
+oyyykkwwwkkyyyo
+oyyywwwwwwwyyyo
+royywkkkkkwyyor
+rooyywwwwwyyoor
+.rroyyyyyyyorr.
+..rrooooooorr..
+....rrrrrrr....`;
+const DESPERTADOR = `
+..kkk.....kkk..
+.kyyyk...kyyyk.
+.kyykkkkkkkyyk.
+..kkrrrrrrrkk..
+..krwwwwwwwrk..
+.krwkwwwwwkwrk.
+.krwwkwwwkwwrk.
+.krwkkwkwkkwrk.
+.krwkkwkwkkwrk.
+.krwwwwkkwwwrk.
+..krwwwwwwwrk..
+...krrrrrrrk...
+....kkkkkkk....`;
+const ROBO = `
+..kkkkkkkkkkk..
+.kmmmmmmmmmmnk.
+.kmkkkkkkkkknk.
+.kmkrrkkkrrknk.
+.kmkkkkkkkkknk.
+.kmmmmmmmmmnnk.
+..kkkkkkkkkkk..`;
 
 let moldes: Record<string, Carimbo> | undefined;
 function molde(nome: string) {
@@ -159,6 +201,109 @@ pPp
 ppp
 qpq
 .q.`),
+    atrasoA: carimbo(`${DESPERTADOR}
+...kk.....kk...
+..kk.......kk..`),
+    atrasoB: carimbo(`${DESPERTADOR}
+....kk...kk....
+....kk...kk....`),
+    balao: carimbo(`
+..kkkkkkkkkkkkkkk..
+.kddddddddddddddgk.
+kdggggggggggggggggk
+kdggkgggggggggkgggk
+kdgggkkgggggkkggggk
+kdgggwkgggggwkggggk
+kdggggggggggggggggk
+kdgggggwwwwwgggggGk
+kdggggggggggggggGGk
+.kGGGGGGGGGGGGGGGk.
+..kkkkGGkkkkkkkkk..
+.....kGGk..........
+.....kGk...........
+......k............`),
+    recado: carimbo(`
+..kkkkkkkkk..
+.kdddddddggk.
+kdgggggggggGk
+kdgkgggggkgGk
+kdgkkgggkkgGk
+kdggggggggGGk
+.kGGGGGGGGGk.
+..kkkGkkkkk..
+....kGk......
+.....k.......`),
+    fantasma: carimbo(`
+.....kkkkk.....
+...kkwwwwwkk...
+..kwwwwwwwaaak.
+.kwwwwwwwwwaak.
+.kwwkkwwwkkwak.
+kwwwkkwwwkkwaak
+kwwwkkwwwkkwaak
+kwwwwwwwwwwwaak
+kwwwwwkkkwwwaak
+kwwwwkrrrkwwaak
+kwwwwwkkkwwwaAk
+kwwwwwwwwwwaaAk
+kwwwwwwwwwaaAAk
+kwwkwwwkwwakAAk
+kwk.kwk.kak.kAk
+.k...k...k...k.`),
+    caixa: carimbo(`
+kkkkkkkkkkkkkkkkk
+kffffffwwwffffffk
+keeeeeewwweeeeeEk
+keeeeeewwweeeeeEk
+kkkkkkkkkkkkkkkkk
+keeeeeeeeeeeeeeEk
+keekeeeeeeeeekeEk
+keeekkeeeeekkeeEk
+keeewkeeeeewkeeEk
+keeeeeeeeeeeeeeEk
+keeeeekkkkkeeeeEk
+keeeekwkwkwkeeeEk
+keeeeekkkkkeeeeEk
+keEEEEEEEEEEEEEEk
+kkkkkkkkkkkkkkkkk`),
+    paraquedas: carimbo(`
+.......kkkkkkkkkkk.......
+....kkkrrrwwwwwrrrkkk....
+..kkrrrrrwwwwwwwrrrrrkk..
+.krrrrrrwwwwwwwwwrrrrrrk.
+krrrrrrrwwwwwwwwwrrrrrrrk
+krrrrrrrwwwwwwwwwrrrrrrrk
+kkrrkkrrkwwkkkwwkrrkkrrkk
+.kkk..kkk.kk.kk.kkk..kkk.`),
+    fogoA: carimbo(FOGO),
+    fogoB: carimbo(FOGO, {}, true),
+    roboA: carimbo(`
+.......r.......
+.......k.......${ROBO}
+.kNk.kNNNk.kNk.
+kNk..kNNNk..kNk
+.k..kNk.kNk..k.
+....kk...kk....`),
+    roboB: carimbo(`
+.......y.......
+kk.....k.....kk${ROBO}
+.....kNNNk.....
+.....kNNNk.....
+.....kNkNk.....
+....kk...kk....`),
+    hotfix: carimbo(`
+.........kkk.
+........ksssk
+.......ksssSk
+......ksssSk.
+.....kwPwsk..
+....kPwPwk...
+...kwPwPk....
+..kswPwk.....
+.ksssSk......
+ksssSk.......
+ksSSk........
+.kkk.........`),
     araraA: carimbo(`
 rr.....rr
 .yr...ry.
@@ -177,9 +322,15 @@ r...r...r
   return moldes[nome];
 }
 
-function poe(c: Pincel, nome: string, x: number, y: number, branco = false) {
+export function poe(c: Pincel, nome: string, x: number, y: number, branco = false) {
   const m = molde(nome);
   c.drawImage(branco ? m.branco : m.img, Math.round(x - m.w / 2), Math.round(y - m.h / 2));
+}
+
+/** O mesmo carimbo, com pontos maiores. */
+export function amplia(c: Pincel, nome: string, x: number, y: number, e: number) {
+  const m = molde(nome);
+  c.drawImage(m.img, Math.round(x - (m.w * e) / 2), Math.round(y - (m.h * e) / 2), m.w * e, m.h * e);
 }
 
 /** Círculo cheio feito de linhas, para não borrar a borda. */
@@ -194,7 +345,7 @@ export function disco(c: Pincel, cx: number, cy: number, r: number, cor: string)
   }
 }
 
-function linha(c: Pincel, x0: number, y0: number, x1: number, y1: number, cor: string) {
+export function linha(c: Pincel, x0: number, y0: number, x1: number, y1: number, cor: string) {
   c.fillStyle = cor;
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
   for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1);
@@ -307,12 +458,33 @@ export function cidade(c: Pincel, k: number) {
   }
 }
 
-const [parede, tinta] = typeof document === 'undefined' ? [null, null] : folha(LARG, ALT);
-let pintado = -1;
+// ---------- cenários guardados ----------
 
-function pintaFundo(min: number, sol: number) {
-  const c = tinta as Pincel;
-  const ceu = coresDoCeu(Math.min(360, min));
+/** Cada lugar pintado em cada hora. Cabem duas noites: cheia, a folha mais antiga vira a próxima. */
+const gaveta = new Map<string, Folha>();
+const CABEM = 64;
+
+export function guarda(chave: string, pinta: (c: Pincel) => void) {
+  let f = gaveta.get(chave);
+  if (f) return f[0];
+  const [velha] = gaveta.size < CABEM ? [] : gaveta.keys();
+  f = velha === undefined ? folha(LARG, ALT) : (gaveta.get(velha) as Folha);
+  if (velha !== undefined) gaveta.delete(velha);
+  f[1].clearRect(0, 0, LARG, ALT);
+  pinta(f[1]);
+  gaveta.set(chave, f);
+  return f[0];
+}
+export const guardada = (chave: string) => gaveta.has(chave);
+
+/** De madrugada quase nada muda; clareando, o lugar é repintado de oito em oito minutos. */
+export const HORAS = [0, 42, 84, 126, ...Array.from({ length: 25 }, (_, i) => 168 + i * 8)];
+export const naHora = (min: number) => (min < 168 ? Math.floor(min / 42) * 42 : 168 + Math.floor((Math.min(360, min) - 168) / 8) * 8);
+
+// ---------- a primeira noite: Manaus vista do rio ----------
+
+function pintaCeu(c: Pincel, min: number) {
+  const ceu = coresDoCeu(min);
   const k = claro(min);
   const img = c.createImageData(LARG, ALT);
   const d = img.data;
@@ -347,7 +519,11 @@ function pintaFundo(min: number, sol: number) {
     }
   }
 
-  // lua descendo, sol subindo
+}
+
+/** Lua descendo, sol subindo: ficam entre o céu e a cidade. */
+function astros(c: Pincel, min: number, sol: number) {
+  const ceu = coresDoCeu(Math.min(360, min));
   if (min < 290) {
     const y = 44 + min * 0.42;
     for (const [r, cor] of [[17, ceu[3]], [14, ceu[4]]] as [number, Rgb][]) disco(c, 40, y, r, css(cor));
@@ -368,7 +544,11 @@ function pintaFundo(min: number, sol: number) {
     for (let i = 0; i < 6; i++) c.fillRect(82, Math.round(y + 3 + i * 4.2), 60, 1 + (i >> 1));
     c.restore();
   }
+}
 
+function pintaCidade(c: Pincel, min: number) {
+  const ceu = coresDoCeu(min);
+  const k = claro(min);
   cidade(c, k);
   ponte(c, k);
   teatro(c, 62, HORIZONTE, k);
@@ -384,13 +564,14 @@ function pintaFundo(min: number, sol: number) {
   for (const x of [22, 62, 114, 178, 212]) brilho(x, 5, css(mistura(rgb('#c98a3a'), ceu[6], k)), 5);
 }
 
+/** Duas camadas, para a lua e o sol passarem no meio. */
+export const manaus = (hora: number) => [guarda(`ceu/${hora}`, (c) => pintaCeu(c, hora)), guarda(`beira/${hora}`, (c) => pintaCidade(c, hora))] as const;
+
 export function fundo(c: Pincel, min: number, t: number, sol = Math.max(0, (min - 338) / 22) * 0.32) {
-  const chave = Math.round(min / 2) * 1000 + Math.round(sol * 100);
-  if (chave !== pintado) {
-    pintado = chave;
-    pintaFundo(min, sol);
-  }
-  c.drawImage(parede as HTMLCanvasElement, 0, 0);
+  const [ceu, beira] = manaus(naHora(min));
+  c.drawImage(ceu, 0, 0);
+  astros(c, min, sol);
+  c.drawImage(beira, 0, 0);
   // estrelas piscando, até clarear
   const some = Math.max(0, (min - 215) / 90) * 100;
   for (const e of ESTRELAS) {
@@ -484,8 +665,22 @@ export function racks(c: Pincel, rs: Rack[], siglas: readonly string[], t: numbe
 
 // ---------- bonecos ----------
 
-export function jogador(c: Pincel, x: number, vx: number, cafe: number, t: number) {
-  const y = CHAO - 12;
+export function jogador(c: Pincel, x: number, vx: number, cafe: number, t: number, lag = 0, hotfix = 0) {
+  const y = JOGADOR_Y;
+  if (lag > 0) {
+    // travada, a cadeira deixa rastro e fica carregando
+    for (const [d, forca] of [[10, 0.18], [5, 0.32]]) {
+      c.globalAlpha = forca;
+      poe(c, 'cadeira', x - Math.sign(vx || 1) * d, CHAO - 13);
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const f = (i + 8 - (Math.floor(t * 12) % 8)) % 8;
+      c.fillStyle = `rgba(122,240,255,${1 - f * 0.12})`;
+      c.fillRect(Math.round(x + Math.cos(a) * 5) - 1, y - 28 + Math.round(Math.sin(a) * 5), 2, 2);
+    }
+  }
   c.fillStyle = 'rgba(5,3,26,.45)';
   c.fillRect(Math.round(x) - 9, CHAO - 1, 19, 1);
   // a cabeça inclina um ponto para o lado em que rola
@@ -498,6 +693,14 @@ export function jogador(c: Pincel, x: number, vx: number, cafe: number, t: numbe
   if (cafe > 0 && (cafe > 2 || Math.floor(cafe * 8) % 2)) {
     c.fillStyle = '#ffe84a';
     for (let i = 0; i < 4; i++) c.fillRect(Math.round(x - 11 + i * 7 + Math.sin(t * 9 + i) * 1.5), y - 4 - ((Math.floor(t * 26) + i * 5) % 14), 1, 3);
+  }
+  if (hotfix > 0 && (hotfix > 2 || Math.floor(hotfix * 8) % 2)) {
+    c.fillStyle = '#3fdc4a';
+    for (const d of [-1, 1]) {
+      const px = Math.round(x + d * (13 + Math.sin(t * 8) * 1.5));
+      c.fillRect(px - 1, y - 9, 3, 1);
+      c.fillRect(px, y - 10, 1, 3);
+    }
   }
 }
 
@@ -512,8 +715,95 @@ export function tiro(c: Pincel, x: number, y: number) {
   c.fillRect(x, y + 6, 1, 2);
 }
 
-export function gosma(c: Pincel, x: number, y: number) {
-  poe(c, 'gosma', x, y);
+export function gosma(c: Pincel, g: Gosma, t: number) {
+  const x = Math.round(g.x);
+  const y = Math.round(g.y);
+  if (g.tipo === 'gosma') poe(c, 'gosma', x, y);
+  else if (g.tipo === 'moeda') {
+    // girando no ar
+    const w = [3, 2, 0, 2][Math.floor(t * 12 + g.x * 0.2) % 4];
+    for (const [cor, m] of [['#7a4a0a', 1], ['#ffd21f', 0]] as const) {
+      c.fillStyle = cor;
+      c.fillRect(x - w - m, y - 3 - m, 2 * (w + m) + 1, 7 + 2 * m);
+      if (w > 1) c.fillRect(x - w - m + 1, y - 4 - m, 2 * (w + m) - 1, 9 + 2 * m);
+    }
+    c.fillStyle = '#fff6b0';
+    c.fillRect(x - w, y - 3, 1, 6);
+    if (w > 1) {
+      c.fillStyle = '#c07c10';
+      c.fillRect(x, y - 2, 1, 5);
+    }
+  } else {
+    // um pedaço de tela carregando
+    c.fillStyle = '#0b0630';
+    c.fillRect(x - 6, y - 6, 12, 12);
+    c.fillStyle = '#2f6bff';
+    c.fillRect(x - 5, y - 5, 10, 10);
+    c.fillStyle = '#7af0ff';
+    c.fillRect(x - 5, y - 5, 10, 1);
+    c.fillRect(x - 5, y - 5, 1, 10);
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = i === Math.floor(t * 9) % 4 ? '#ffffff' : '#16349c';
+      c.fillRect(x - 3 + (i === 1 || i === 2 ? 4 : 0), y - 3 + (i > 1 ? 4 : 0), 2, 2);
+    }
+  }
+}
+
+/** O raio avisa onde vai cair, fecha a mira e desce. `x` é onde está a cadeira. */
+export function raio(c: Pincel, r: Raio, x: number, t: number) {
+  const px = Math.round(r.x);
+  if (r.t < MIRA) {
+    const k = r.t / MIRA;
+    const aceso = Math.floor(r.t * (7 + k * 9)) % 2 === 0;
+    c.fillStyle = aceso ? 'rgba(122,240,255,.5)' : 'rgba(122,240,255,.24)';
+    for (let y = 24 - (Math.floor(t * 40) % 8); y < CHAO; y += 8) c.fillRect(px, y, 1, 4);
+    c.fillStyle = aceso ? '#ffffff' : '#7af0ff';
+    const d = Math.round(17 - k * 9);
+    for (const s of [-1, 1]) {
+      c.fillRect(px + s * d, CHAO - 9, 1, 9);
+      c.fillRect(px + s * d - (s > 0 ? 3 : 0), CHAO - 9, 4, 1);
+    }
+    if (aceso) escreve(c, '!', px + 1, 30, '#ffe84a', { meio: true, sombra: '#0b0630' });
+    return;
+  }
+  const s = r.t - MIRA;
+  const alvo = r.pego ? x : r.x;
+  const ate = r.pego ? CHAO - 26 : CHAO;
+  if (s < 0.06) {
+    c.fillStyle = 'rgba(200,230,255,.16)';
+    c.fillRect(0, 0, LARG, CHAO);
+  }
+  const passos = 9;
+  for (const [grosso, cor] of s < 0.16 ? ([[5, '#2f6bff'], [3, '#7af0ff'], [1, '#ffffff']] as const) : ([[1, '#7af0ff']] as const)) {
+    let ax = px;
+    let ay = 22;
+    for (let i = 1; i <= passos; i++) {
+      const by = 22 + ((ate - 22) * i) / passos;
+      const bx = i === passos ? alvo : px + ((alvo - px) * i) / passos + Math.sin(i * 4.7 + r.x + Math.floor(s * 30) * 2.1) * 9;
+      for (let g = 0; g < grosso; g++) linha(c, ax - (grosso >> 1) + g, ay, bx - (grosso >> 1) + g, by, cor);
+      if (grosso === 1 && i % 3 === 0) linha(c, bx, by, bx + Math.sin(i * 9 + r.x) * 18, by + 15, '#7af0ff');
+      ax = bx;
+      ay = by;
+    }
+  }
+  disco(c, alvo, ate, 6 - s * 14, '#ffffff');
+}
+
+// ---------- apagão ----------
+
+const [breu, tintaBreu] = typeof document === 'undefined' ? [null, null] : folha(LARG, CHAO);
+/** Tudo preto, menos em volta do que ainda tem luz: cada ponto é x, y e raio. */
+export function escuridao(c: Pincel, forca: number, luzes: readonly (readonly [number, number, number])[]) {
+  const b = tintaBreu as Pincel;
+  b.globalCompositeOperation = 'source-over';
+  b.fillStyle = '#02010a';
+  b.clearRect(0, 0, LARG, CHAO);
+  b.fillRect(0, 0, LARG, CHAO);
+  b.globalCompositeOperation = 'destination-out';
+  for (const [k, a] of [[1, 0.35], [0.8, 0.5], [0.6, 1]]) for (const [x, y, r] of luzes) disco(b, x, y, r * k, `rgba(0,0,0,${a})`);
+  c.globalAlpha = forca;
+  c.drawImage(breu as HTMLCanvasElement, 0, 0);
+  c.globalAlpha = 1;
 }
 
 export function item(c: Pincel, i: Item, t: number) {
@@ -549,6 +839,98 @@ function vazamento(c: Pincel, e: Inimigo, t: number) {
   c.fillRect(ex + Math.round(r * 0.5), Math.round(e.y - r) - ((g + 6) % 12), 1, 2);
 }
 
+/** Nuvem carregada. Serve de bicho e, maior, de chefe. */
+const BOLAS = [[-11, 2, 6], [12, 2, 5.4], [-4, -2, 8], [5, -1, 7.4], [0, 3, 6.6]] as const;
+export function nuvem(c: Pincel, x: number, y: number, s: number, cores: readonly [string, string, string]) {
+  for (const [a, b, r] of BOLAS) disco(c, x + a * s, y + b * s, r * s + 1.3, '#0b0630');
+  for (const [a, b, r] of BOLAS) disco(c, x + a * s, y + b * s, r * s, cores[0]);
+  for (const [a, b, r] of BOLAS) disco(c, x + a * s - s * 0.4, y + b * s - s * 1.4, r * s * 0.78, cores[1]);
+  for (const [a, b, r] of BOLAS.slice(2, 4)) disco(c, x + a * s - s, y + b * s - s * 2.8, r * s * 0.46, cores[2]);
+}
+
+function trovoada(c: Pincel, e: Inimigo, t: number) {
+  const x = Math.round(e.x);
+  const y = Math.round(e.y);
+  const cheia = e.cospe < 0.7;
+  nuvem(c, x, y, 1, e.pisca > 0 ? ['#ffffff', '#ffffff', '#ffffff'] : ['#3a4262', cheia ? '#7484b8' : '#56608a', cheia ? '#c8dcff' : '#8a96bc']);
+  if (e.pisca > 0) return;
+  c.fillStyle = cheia && Math.floor(t * 16) % 2 ? '#ffffff' : '#ffe84a';
+  for (const s of [-1, 1]) {
+    c.fillRect(x + s * 5 - 1, y + 1, 3, 3);
+    c.fillStyle = '#0b0630';
+    c.fillRect(x + s * 5 - (s > 0 ? 1 : 0), y + 1, 2, 1);
+    c.fillStyle = '#ffe84a';
+  }
+  if (cheia) for (let i = 0; i < 3; i++) c.fillRect(x - 7 + i * 7 + (Math.floor(t * 20 + i) % 2), y + 9, 1, 3);
+}
+
+/** A bola que a textura não carregou: xadrez rosa e preto, girando. Oito quadros prontos. */
+let giros: HTMLCanvasElement[] | undefined;
+function bola(c: Pincel, e: Inimigo) {
+  giros ??= Array.from({ length: 8 }, (_, n) => {
+    const [f, x] = folha(19, 19);
+    const a = (n / 8) * Math.PI * 0.5;
+    disco(x, 9, 9, 9, '#0b0630');
+    for (let v = -8; v <= 8; v++) for (let u = -8; u <= 8; u++) {
+      if (u * u + v * v > 62) continue;
+      const p = Math.floor((u * Math.cos(a) + v * Math.sin(a)) / 4 + 9);
+      const q = Math.floor((v * Math.cos(a) - u * Math.sin(a)) / 4 + 9);
+      x.fillStyle = (p + q) & 1 ? (u + v < -4 ? '#ff9ae0' : '#ff3ac0') : u + v < -4 ? '#4a2a5a' : '#1c0a2a';
+      x.fillRect(9 + u, 9 + v, 1, 1);
+    }
+    return f;
+  });
+  const x = Math.round(e.x);
+  const y = Math.round(e.y);
+  c.drawImage(giros[((Math.floor(e.x / 3) % 8) + 8) % 8], x - 9, y - 9);
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#ffffff';
+    c.fillRect(x + s * 3 - 1, y - 2, 3, 4);
+    c.fillStyle = '#0b0630';
+    c.fillRect(x + s * 3 - (s > 0 ? 1 : 0), y - 1, 2, 2);
+    c.fillRect(x + s * 3 - 1, y - 3 + (s * s - 1), 3, 1);
+  }
+}
+
+/** Quem tem um jeito só seu de aparecer. Os outros só trocam de pé. */
+const JEITO: Partial<Record<Tipo, (c: Pincel, e: Inimigo, t: number) => void>> = {
+  vazamento,
+  nuvem: trovoada,
+  bola,
+  atraso(c, e, t) {
+    const corre = (e.t + e.fase) % 0.95 < 0.26;
+    poe(c, corre && Math.floor(t * 20) % 2 ? 'atrasoB' : 'atrasoA', e.x + (corre ? 0 : Math.sin(t * 46) * 0.9), e.y);
+  },
+  balao(c, e) {
+    poe(c, 'balao', e.x, e.y + 1);
+  },
+  recado(c, e) {
+    poe(c, 'recado', e.x, e.y + 1);
+  },
+  fantasma(c, e, t) {
+    // quem olha bem ainda enxerga
+    c.globalAlpha = sumido(e) ? 0.2 : Math.min(1, 0.55 + Math.abs(Math.sin(t * 5 + e.fase)) * 0.45);
+    poe(c, 'fantasma', e.x, e.y);
+    c.globalAlpha = 1;
+  },
+  caixa(c, e, t) {
+    if (e.vida === 3) {
+      const b = Math.round(Math.sin(t * 2 + e.x0) * 1.4);
+      for (const s of [-1, 1]) for (const d of [12, 5]) linha(c, e.x + s * d + b, e.y - 15, e.x + s * 7, e.y - 7, '#dfe4ff');
+      poe(c, 'paraquedas', e.x + b, e.y - 19);
+    }
+    poe(c, 'caixa', e.x, e.y, e.pisca > 0);
+    if (e.vida === 1) linha(c, e.x - 3, e.y - 3, e.x + 4, e.y + 6, '#0b0630');
+  },
+  fogo(c, e, t) {
+    disco(c, e.x, e.y + 1, 10, 'rgba(255,122,31,.2)');
+    poe(c, Math.floor(t * 9 + e.fase) % 2 ? 'fogoA' : 'fogoB', e.x, e.y);
+  },
+  robo(c, e) {
+    poe(c, Math.floor(e.t / (4.4 / e.v)) % 2 ? 'roboA' : 'roboB', e.x, e.y);
+  },
+};
+
 export function inimigo(c: Pincel, e: Inimigo, t: number) {
   if (e.aviso > 0) {
     // de onde o pico vai cair
@@ -559,8 +941,9 @@ export function inimigo(c: Pincel, e: Inimigo, t: number) {
     }
     return;
   }
-  if (e.tipo === 'vazamento') {
-    vazamento(c, e, t);
+  const jeito = JEITO[e.tipo];
+  if (jeito) {
+    jeito(c, e, t);
     return;
   }
   if (e.tipo === 'pico') {
@@ -570,57 +953,6 @@ export function inimigo(c: Pincel, e: Inimigo, t: number) {
     c.fillRect(Math.round(e.x), Math.round(e.y) - 22, 1, 16);
   }
   poe(c, e.tipo === 'pico' ? 'pico' : `${e.tipo}${Math.floor(t * 7 + e.fase * 3 + e.x0) % 2 ? 'A' : 'B'}`, e.x, e.y, e.pisca > 0);
-}
-
-/** O deploy de sexta: um contêiner pendurado, de mau humor. */
-export function chefao(c: Pincel, b: Chefe, t: number, nome: string) {
-  const x = Math.round(b.x) - 35;
-  const y = Math.round(b.y) - 17;
-  const brava = b.vida < b.total / 2;
-  const R = (cor: string, a: number, d: number, w: number, h: number) => {
-    c.fillStyle = cor;
-    c.fillRect(x + a, y + d, w, h);
-  };
-  if (!b.morrendo) {
-    linha(c, x + 4, y, x + 35, y - 22, '#aab2cc');
-    linha(c, x + 66, y, x + 35, y - 22, '#aab2cc');
-    linha(c, x + 35, y - 22, x + 35, -2, '#5b6078');
-    R('#ffe84a', 32, -25, 7, 4);
-  }
-  const branco = b.pisca > 0;
-  R('#0b0630', -1, -1, 72, 36);
-  R(branco ? '#ffffff' : brava ? '#c01226' : '#e3172f', 0, 0, 70, 34);
-  if (branco) return;
-  for (let i = 3; i < 68; i += 5) {
-    R(brava ? '#e8303c' : '#ff5648', i, 2, 1, 30);
-    R('#8c0a22', i + 2, 2, 2, 30);
-  }
-  R('#ff8a6a', 0, 0, 70, 1);
-  R('#6a0618', 0, 32, 70, 2);
-  for (const [a, d] of [[0, 0], [66, 0], [0, 30], [66, 30]]) R('#2e3148', a, d, 4, 4);
-  // olhos na fresta
-  R('#0b0630', 12, 5, 46, 11);
-  const olho = brava ? '#ff5a2a' : '#ffe84a';
-  const p = Math.round(Math.sin(t * 2.2) * 2);
-  for (const [a, s] of [[17, 1], [42, -1]]) {
-    R(olho, a, 8, 11, 6);
-    for (let i = 0; i < 6; i++) R('#0b0630', a + (s > 0 ? 10 - i * 2 : i * 2), 8 + ((5 - i) >> 1) - 2, 2, 2);
-    R('#0b0630', a + 4 + p, 10, 3, 3);
-    R('#ffffff', a + 5 + p, 10, 1, 1);
-  }
-  // o nome no estêncil
-  const larg = nome.length * 8 + 5;
-  R('#ffffff', 35 - Math.floor(larg / 2), 18, larg, 11);
-  escreve(c, nome, x + 35.5, y + 20, '#8c0a22', { meio: true });
-  if (brava) {
-    c.fillStyle = '#0b0630';
-    linha(c, x + 6, y + 18, x + 11, y + 26, '#0b0630');
-    linha(c, x + 11, y + 26, x + 8, y + 31, '#0b0630');
-    linha(c, x + 62, y + 3, x + 58, y + 17, '#0b0630');
-    const f = Math.floor(t * 9) % 3;
-    disco(c, x + 9, y - 3 - f * 3, 3 - f * 0.7, 'rgba(80,70,110,.7)');
-    disco(c, x + 60, y - 4 - ((f + 1) % 3) * 3, 3, 'rgba(80,70,110,.7)');
-  }
 }
 
 export function estouro(c: Pincel, x: number, y: number, t: number, r: number) {
@@ -688,6 +1020,6 @@ export function araras(c: Pincel, t: number) {
 }
 
 /** Um bicho andando sozinho: usado na tela de título. */
-export function enfeite(c: Pincel, tipo: 'bicho' | 'cuspidor' | 'pico' | 'cadeira' | 'cafe' | 'escudo' | 'rollback', x: number, y: number, t = 0) {
+export function enfeite(c: Pincel, tipo: 'bicho' | 'cuspidor' | 'pico' | 'cadeira' | 'cafe' | 'escudo' | 'rollback' | 'hotfix', x: number, y: number, t = 0) {
   poe(c, tipo === 'bicho' || tipo === 'cuspidor' ? `${tipo}${Math.floor(t * 7 + x * 0.1) % 2 ? 'A' : 'B'}` : tipo, x, y);
 }

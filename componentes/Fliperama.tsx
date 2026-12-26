@@ -192,13 +192,15 @@ export function Fliperama({ t, children }: { t: Textos; children: ReactNode }) {
     const p = onde(e);
     const longe = (q: readonly [number, number]) => Math.hypot((p.x - q[0]) * p.w, (p.y - q[1]) * p.h);
     const noJogo = () => [((p.x - ce[0]) / (cd[0] - ce[0])) * 224, ((p.y - ce[1]) / (be[1] - ce[1])) * 288] as const;
+    const joga = () => m.estado === 'jogando';
     let papel = dedos.current.get(e.pointerId);
     if (fase === 'desce') {
       m.som.liga();
       const naTela = p.x > ce[0] - 0.02 && p.x < cd[0] + 0.02 && p.y > ce[1] - 0.01 && p.y < be[1] + 0.015;
-      if (naTela && m.estado !== 'jogando') {
+      if (naTela && !joga()) {
         m.toca(...noJogo());
-        return;
+        // o toque que começa a partida já vale como dedo na cadeira
+        if (!joga()) return;
       }
       if (p.y < ce[1] - 0.01) return;
       papel = naTela ? 'tela' : longe(c.start) < Math.max(30, p.w * 0.04) ? 'start' : p.x < (c.alavanca[0] + c.a[0]) / 2 ? 'alavanca' : longe(c.a) <= longe(c.b) ? 'a' : 'b';
@@ -219,8 +221,9 @@ export function Fliperama({ t, children }: { t: Textos; children: ReactNode }) {
     }
   };
 
-  const fala = aviso ? (f.estados[aviso.estado] ?? '').replace('{pontos}', aviso.pontos.toLocaleString(t.lang)).replace('{hora}', aviso.hora) : '';
-  const convida = aviso && ['vitoria', 'recordes', 'continua'].includes(aviso.estado);
+  const falas: Record<string, string> = aviso ? { ...aviso, pontos: aviso.pontos.toLocaleString(t.lang), fase: String(aviso.fase) } : {};
+  const fala = aviso ? (f.estados[aviso.estado] ?? '').replace(/{(\w+)}/g, (_, k: string) => falas[k] ?? '') : '';
+  const convida = aviso && ['passou', 'vitoria', 'recordes', 'continua'].includes(aviso.estado);
 
   return (
     <section className="capa" id="inicio">

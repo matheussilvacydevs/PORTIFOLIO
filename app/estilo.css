@@ -89,8 +89,10 @@ h2 { color: var(--amarelo); font-size: clamp(2.1rem, 1.1rem + 3.9vw, 4.25rem); f
 /* a bola da alavanca passa na frente do pé da tela */
 .palco .vidro { mask: radial-gradient(6.4% 5.5% at 15.4% 102.8%, transparent 96%, #000); }
 .capa-texto { padding-bottom: clamp(36px, 7svh, 76px); }
-.capa h1 { max-width: 6.9em; font-size: clamp(2.5rem, min(5.1vw, 9.4svh), 5.6rem); color: var(--amarelo); text-shadow: .025em .025em 0 #d01648, .05em .05em 0 #d01648, .075em .075em 0 #6d0f55; }
-.abre { max-width: min(27em, 44vw); margin-top: 26px; font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); line-height: 1.5; text-wrap: pretty; }
+.capa h1 { position: relative; isolation: isolate; max-width: 6.9em; font-size: clamp(2.5rem, min(5.1vw, 9.4svh), 5.6rem); color: var(--amarelo); text-shadow: .025em .025em 0 #d01648, .05em .05em 0 #d01648, .075em .075em 0 #6d0f55; }
+/* apaga os letreiros do fundo só atrás do título, em qualquer tamanho de tela */
+.capa h1::before { content: ''; position: absolute; z-index: -1; inset: -.75em -.7em -.9em -1.6em; background: radial-gradient(closest-side, rgb(10 5 28 / .86) 52%, rgb(10 5 28 / .6) 72%, transparent); pointer-events: none; }
+.abre { position: relative; max-width: min(27em, 44vw); margin-top: 26px; font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); line-height: 1.5; text-wrap: pretty; }
 .capa .acoes { margin-top: 26px; }
 .vaga { margin-top: 22px; color: var(--apagado); }
 .pausa { position: absolute; right: var(--margem); bottom: 18px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--apagado); font-size: .9375rem; }
@@ -296,6 +298,7 @@ kbd { display: inline-block; min-width: 34px; padding: 3px 9px; border-radius: 6
   .abre { order: 2; max-width: 27em; margin-top: 24px; }
   .vaga { order: 3; margin-top: 14px; }
   .capa h1 { font-size: clamp(2.5rem, 11.6vw, 5.4rem); }
+  .capa h1::before { display: none; }
   .pausa { position: static; margin: 4px var(--margem) 0; }
 }
 /* celular deitado: a máquina inteira de um lado, o texto do outro */
@@ -370,8 +373,8 @@ kbd { display: inline-block; min-width: 34px; padding: 3px 9px; border-radius: 6
 }
 /* Sem JavaScript: nada fica escondido. */
 @media (scripting: none) {
-  .so-js { display: none !important; }
-  .panfleto { display: block !important; margin-top: 40px; }
+  .so-js, .placar .medindo { display: none !important; }
+  .panfleto, .panfleto[hidden] { display: block !important; content-visibility: visible !important; margin-top: 40px; }
   .passos, .passo-corpo { display: block; }
   .passo-corpo { padding-bottom: 28px; }
   .catalogo li[hidden] { display: grid !important; }
